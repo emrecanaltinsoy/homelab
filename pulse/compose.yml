@@ -1,0 +1,9 @@
+services:
+  pulse:
+    image: rcourtman/pulse:latest
+    container_name: pulse
+    ports:
+      - "7655:7655"
+    volumes:
+      - ./pulse-data:/data
+    restart: unless-stopped
