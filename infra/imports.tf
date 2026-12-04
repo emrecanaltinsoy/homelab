@@ -9,3 +9,9 @@ import {
   to = proxmox_virtual_environment_container.media
   id = "pve/100"
 }
+
+# Backup storage on the vault pool.
+import {
+  to = proxmox_storage_directory.vault_backups
+  id = "vault-backups"
+}

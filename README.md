@@ -125,16 +125,16 @@ The VM disk holds everything that isn't in git: app databases, logs, Pulse's enc
 
 | What | Where it lives | How |
 |------|----------------|-----|
-| servarr VM (104) | Proxmox storage | `vzdump` (full image, includes all data) |
+| servarr VM (104) and other guests | `vault-backups` (nightly) | `vzdump` (full image, includes all data) |
 | Pulse data | `/docker/homelab/pulse/pulse-data` | included in the VM backup; also archive it |
 | Hermes data | `~/.hermes` (uid 10000) | included in the VM backup; also archive with sudo |
 | Arr, Plex, Jellyfin configs | `/docker/homelab/media/arr`, `/docker/plex`, `/docker/jellyfin` | included in the VM backup |
 | Tofu state | `infra/terraform.tfstate` (local, gitignored) | copy outside the repo after every apply |
 | age private key | `~/.config/sops/age/keys.txt` | password manager (never in git) |
 
-The nightly VM and LXC backup is managed by OpenTofu (`infra/backups.tf`): daily at 03:00, guests 100 and 104, snapshot mode to `local`, keeping the last 3 per guest. The `/data` mount of LXC 100 (700 GB) is excluded with `backup = false` in `infra/media.tf`.
+The nightly backup is managed by OpenTofu (`infra/backups.tf`): daily at 03:00 for guests 100 (media), 101 (network), 103 (gitea), 104 (servarr), and 105 (homeassistant). It writes snapshot-mode archives to the `vault-backups` storage (directory `/vault/backups` on the vault ZFS pool, defined in `infra/storage.tf`) and keeps the last 3 per guest. The `/data` mount of LXC 100 (700 GB) is excluded with `backup = false` in `infra/media.tf`.
 
-Backups on the same disk as the VM don't protect against disk failure, so copy at least one archive off the Proxmox host. This is not automated yet.
+The vault pool is on the same Proxmox host, so backups still don't protect against losing the host. Copy at least one archive off the host. This is not automated yet.
 
 Manual VM backup:
 

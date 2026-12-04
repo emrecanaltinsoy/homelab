@@ -1,12 +1,12 @@
-# Nightly backup of the Tofu-managed guests to the `local` storage (only storage
-# with the backup content type). Snapshot mode, 3 backups kept per guest.
+# Nightly backup of the data-bearing guests to the vault-backups storage (vault ZFS
+# pool). Snapshot mode, 3 backups kept per guest.
 # The /data mount on LXC 100 is excluded (backup = false on its mount point).
 resource "proxmox_backup_job" "nightly" {
   id            = "backup-51df4dcc-9a3c-4c82-8c3e-88d7e0859124"
-  storage       = "local"
+  storage       = proxmox_storage_directory.vault_backups.id
   schedule      = "*-*-* 03:00"
-  vmid          = ["100", "104"]
+  vmid          = ["100", "101", "103", "104", "105"]
   prune_backups = { "keep-last" = "3" }
   notes_template = "{{guestname}} {{vmid}} nightly"
-  comment       = "Nightly backup of servarr and media LXC (managed by OpenTofu)"
+  comment       = "Nightly backup: servarr, media, network, gitea, homeassistant (managed by OpenTofu)"
 }
