@@ -101,7 +101,7 @@ Pick the Copilot provider and follow the device-code prompt.
 
 ## Proxmox (OpenTofu)
 
-`infra/` manages Proxmox guests with OpenTofu and the `bpg/proxmox` provider. Currently it manages `servarr` (VM 104), imported with `imports.tf`.
+`infra/` manages Proxmox guests with OpenTofu and the `bpg/proxmox` provider. It currently manages `servarr` (VM 104) and `media` (LXC 100), both imported with `imports.tf`.
 
 The API token is in `infra/.env.sops`. Load it into the shell, then run the usual commands:
 
