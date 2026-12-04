@@ -1,0 +1,7 @@
+---
+- name: Redeploy arr
+  community.docker.docker_compose_v2:
+    project_src: "{{ arr_dir }}"
+    files: "{{ ['compose.yml'] + (['compose.gluetun.yml'] if vpn_enabled else []) }}"
+    state: present
+    recreate: auto

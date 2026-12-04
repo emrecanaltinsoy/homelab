@@ -1,0 +1,53 @@
+---
+# Arr stack (media/arr). Config directories under {{ arr_dir }} are not managed here.
+
+- name: Trigger autofs for {{ data_mount }} (automount share)
+  ansible.builtin.command: ls {{ data_mount }}
+  changed_when: false
+
+- name: Check {{ data_mount }} is the CIFS share
+  ansible.builtin.shell: findmnt -rn -o FSTYPE {{ data_mount }} | tail -n 1
+  args:
+    executable: /bin/bash
+  register: data_fstype
+  changed_when: false
+  failed_when: data_fstype.stdout != "cifs"
+
+- name: Ensure arr stack directory exists
+  ansible.builtin.file:
+    path: "{{ arr_dir }}"
+    state: directory
+    mode: "0775"
+
+- name: Sync arr compose files from repo
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../media/arr/{{ item }}"
+    dest: "{{ arr_dir }}/{{ item }}"
+    mode: "0664"
+    backup: true
+  loop: "{{ ['compose.yml'] + (['compose.gluetun.yml'] if vpn_enabled else []) }}"
+  notify: Redeploy arr
+
+- name: Decrypt arr env on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../media/arr/.env.sops
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  register: arr_env
+  no_log: true
+
+- name: Write arr .env on host (backup old copy)
+  ansible.builtin.copy:
+    content: "{{ arr_env.stdout }}\n"
+    dest: "{{ arr_dir }}/.env"
+    mode: "0600"
+    backup: true
+  no_log: true
+  notify: Redeploy arr
+
+- name: Bring up arr stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ arr_dir }}"
+    files: "{{ ['compose.yml'] + (['compose.gluetun.yml'] if vpn_enabled else []) }}"
+    state: present

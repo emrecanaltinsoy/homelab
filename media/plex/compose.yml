@@ -40,6 +40,7 @@ services:
   tautulli:
     image: lscr.io/linuxserver/tautulli:latest
     container_name: tautulli
+    profiles: ["tautulli"]  # not started by default; run with --profile tautulli
     env_file:
       - .env
     environment:

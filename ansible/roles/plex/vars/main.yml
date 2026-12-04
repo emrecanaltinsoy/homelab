@@ -1,0 +1,3 @@
+---
+plex_dir: /docker/plex
+data_mount: /data

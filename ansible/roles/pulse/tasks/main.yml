@@ -1,0 +1,31 @@
+---
+# Pulse stack. Data stays in place at {{ pulse_dir }}/pulse-data (not managed here).
+
+- name: Ensure Pulse stack directory exists
+  ansible.builtin.file:
+    path: "{{ pulse_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Sync Pulse compose file from repo
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../pulse/compose.yml"
+    dest: "{{ pulse_dir }}/compose.yml"
+    mode: "0644"
+  notify: Redeploy pulse
+
+- name: Ensure Pulse data directory exists (contents untouched)
+  ansible.builtin.file:
+    path: "{{ pulse_dir }}/pulse-data"
+    state: directory
+
+- name: Bring up Pulse stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ pulse_dir }}"
+    state: present
+
+- name: Wait for Pulse UI
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 7655
+    timeout: 60

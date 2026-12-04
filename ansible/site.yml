@@ -1,0 +1,30 @@
+---
+- name: Deploy Pulse on servarr
+  hosts: servarr
+  become: false
+  roles:
+    - pulse
+
+- name: Deploy Hermes on servarr
+  hosts: servarr
+  become: false
+  roles:
+    - hermes
+
+- name: Deploy arr stack on servarr
+  hosts: servarr
+  become: false
+  roles:
+    - arr
+
+- name: Deploy Plex on servarr
+  hosts: servarr
+  become: false
+  roles:
+    - plex
+
+- name: Deploy Jellyfin on servarr
+  hosts: servarr
+  become: false
+  roles:
+    - jellyfin

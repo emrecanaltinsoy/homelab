@@ -1,0 +1,51 @@
+---
+# jellyfin stack. Existing data stays in {{ jellyfin_dir }} (not managed here).
+
+- name: Trigger autofs for {{ data_mount }} (automount share)
+  ansible.builtin.command: ls {{ data_mount }}
+  changed_when: false
+
+- name: Check {{ data_mount }} is the CIFS share
+  ansible.builtin.shell: findmnt -rn -o FSTYPE {{ data_mount }} | tail -n 1
+  args:
+    executable: /bin/bash
+  register: data_fstype
+  changed_when: false
+  failed_when: data_fstype.stdout != "cifs"
+
+- name: Ensure jellyfin stack directory exists
+  ansible.builtin.file:
+    path: "{{ jellyfin_dir }}"
+    state: directory
+    mode: "0775"
+
+- name: Sync jellyfin compose file from repo (backup old copy)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../media/jellyfin/compose.yml"
+    dest: "{{ jellyfin_dir }}/compose.yml"
+    mode: "0664"
+    backup: true
+  notify: Redeploy jellyfin
+
+- name: Decrypt jellyfin env on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../media/jellyfin/.env.sops
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  register: jellyfin_env
+  no_log: true
+
+- name: Write jellyfin .env on host (backup old copy)
+  ansible.builtin.copy:
+    content: "{{ jellyfin_env.stdout }}\n"
+    dest: "{{ jellyfin_dir }}/.env"
+    mode: "0600"
+    backup: true
+  no_log: true
+  notify: Redeploy jellyfin
+
+- name: Bring up jellyfin stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ jellyfin_dir }}"
+    state: present
