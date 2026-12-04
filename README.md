@@ -132,7 +132,9 @@ The VM disk holds everything that isn't in git: app databases, logs, Pulse's enc
 | Tofu state | `infra/terraform.tfstate` (local, gitignored) | copy outside the repo after every apply |
 | age private key | `~/.config/sops/age/keys.txt` | password manager (never in git) |
 
-Schedule the VM backup in Proxmox (Datacenter → Backup → Add) and keep at least one copy off the Proxmox host. Backups on the same disk as the VM don't protect against disk failure.
+The nightly VM and LXC backup is managed by OpenTofu (`infra/backups.tf`): daily at 03:00, guests 100 and 104, snapshot mode to `local`, keeping the last 3 per guest. The `/data` mount of LXC 100 (700 GB) is excluded with `backup = false` in `infra/media.tf`.
+
+Backups on the same disk as the VM don't protect against disk failure, so copy at least one archive off the Proxmox host. This is not automated yet.
 
 Manual VM backup:
 

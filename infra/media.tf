@@ -36,12 +36,14 @@ resource "proxmox_virtual_environment_container" "media" {
     volume = "vault:subvol-100-disk-0"
     path   = "/data"
     size   = "700G"
+    backup = false # 700G media share; not part of the VM/LXC backup
   }
 
   mount_point {
     volume = "local-lvm:vm-100-disk-1"
     path   = "/docker"
     size   = "40G"
+    backup = true
   }
 
   network_interface {
