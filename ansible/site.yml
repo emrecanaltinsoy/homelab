@@ -34,3 +34,9 @@
   become: false
   roles:
     - jellyfin
+
+- name: Configure Samba on the media LXC
+  hosts: media
+  become: true
+  roles:
+    - samba

@@ -1,0 +1,3 @@
+---
+samba_user: emrecan
+samba_shares_path: /data

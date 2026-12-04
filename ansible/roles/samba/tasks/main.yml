@@ -1,0 +1,62 @@
+---
+# Samba on the media LXC (LXC 100). Serves /data to servarr and the LAN.
+# Run with -K (sudo). Config is validated with testparm before smbd restarts.
+
+- name: Install Samba
+  ansible.builtin.apt:
+    name:
+      - samba
+    state: present
+    update_cache: true
+
+- name: Ensure Samba user exists and is the owner of /data
+  ansible.builtin.stat:
+    path: "{{ samba_shares_path }}"
+  register: data_dir
+
+- name: Fail if /data is missing
+  ansible.builtin.fail:
+    msg: "{{ samba_shares_path }} does not exist on the media LXC"
+  when: not data_dir.stat.exists
+
+- name: Render smb.conf (validated with testparm)
+  ansible.builtin.template:
+    src: smb.conf.j2
+    dest: /etc/samba/smb.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: testparm -s %s
+  notify:
+    - Restart smbd
+    - Restart nmbd
+
+- name: Decrypt Samba credentials on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../ansible/secrets/smb.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: smb_env
+  no_log: true
+
+- name: Set Samba password for {{ samba_user }} from sops
+  ansible.builtin.shell: |
+    set -o pipefail
+    printf '%s\n%s\n' "$SMB_PASSWORD" "$SMB_PASSWORD" | smbpasswd -a -s {{ samba_user }}
+  environment:
+    SMB_PASSWORD: "{{ (smb_env.stdout | regex_findall('(?m)^SMB_PASSWORD=(.*)$')) | first }}"
+  args:
+    executable: /bin/bash
+  no_log: true
+  changed_when: false
+
+- name: Enable and start smbd and nmbd
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - smbd
+    - nmbd

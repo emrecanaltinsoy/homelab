@@ -56,7 +56,7 @@ rm media/arr/.env
 
 ## Deploy
 
-Inventory is in `ansible/inventory.yml`. The playbook deploys all stacks:
+Inventory is in `ansible/inventory.yml`: `servarr` (VM 104) and `media` (LXC 100, runs Samba). Roles that need sudo (`bootstrap`, `samba`) must be run with `-K`. To run one host only, use `--limit media`:
 
 ```bash
 ansible-playbook -i ansible/inventory.yml ansible/site.yml --check --diff   # preview
@@ -72,6 +72,8 @@ Roles in `ansible/roles/`:
 | `arr` | `media/arr/` | Checks `/data` is CIFS before starting |
 | `plex` | `media/plex/compose.yml` | Tautulli stays off (see below) |
 | `jellyfin` | `media/jellyfin/compose.yml` | |
+| `samba` | media LXC (100), not a compose stack | Serves `/data` only. Password from `ansible/secrets/smb.env.sops` |
+| `bootstrap` | servarr | User, SSH key, Docker (if missing), CIFS mount. Needs `-K` |
 
 Before writing files, each role backs up the existing `compose.yml` and `.env` on the host as `*~` files.
 
