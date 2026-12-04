@@ -134,7 +134,11 @@ The VM disk holds everything that isn't in git: app databases, logs, Pulse's enc
 
 The nightly backup is managed by OpenTofu (`infra/backups.tf`): daily at 03:00 for guests 100 (media), 101 (network), 103 (gitea), 104 (servarr), and 105 (homeassistant). It writes snapshot-mode archives to the `vault-backups` storage (directory `/vault/backups` on the vault ZFS pool, defined in `infra/storage.tf`) and keeps the last 3 per guest. The `/data` mount of LXC 100 (700 GB) is excluded with `backup = false` in `infra/media.tf`.
 
-The vault pool is on the same Proxmox host, so backups still don't protect against losing the host. Copy at least one archive off the host. This is not automated yet.
+The vault pool is on the same Proxmox host, so backups still don't protect against losing the host. Copy archives off the host by running this from your machine (needs SSH key access to `root@192.168.1.114`, set up once with `ssh-copy-id`):
+
+```bash
+scripts/pull-backups.sh   # copies to ~/homelab-backups/vzdump, skips files already there
+```
 
 Manual VM backup:
 
