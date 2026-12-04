@@ -97,6 +97,72 @@ docker exec -it hermes hermes model
 
 Pick the Copilot provider and follow the device-code prompt.
 
+## Proxmox (OpenTofu)
+
+`infra/` manages Proxmox guests with OpenTofu and the `bpg/proxmox` provider. Currently it manages `servarr` (VM 104), imported with `imports.tf`.
+
+The API token is in `infra/.env.sops`. Load it into the shell, then run the usual commands:
+
+```bash
+export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+set -a; source <(sops --decrypt --input-type dotenv --output-type dotenv infra/.env.sops); set +a
+tofu -chdir=infra plan
+```
+
+`sops exec-env` doesn't work with `.env.sops` files, because it parses the file as JSON, so use the `source` form above.
+
+State is local in `infra/terraform.tfstate` and is gitignored. Back it up, because it's the only record of what's managed.
+
+Fields the API token can't manage (for example `hostpci`, which needs `root@pam`) are listed under `lifecycle.ignore_changes`.
+
+## Backup and recovery
+
+The VM disk holds everything that isn't in git: app databases, logs, Pulse's encryption key, Hermes sessions, and the arr and media-server configs. Git holds only compose files, env files (encrypted), Ansible, and Tofu.
+
+### What to back up
+
+| What | Where it lives | How |
+|------|----------------|-----|
+| servarr VM (104) | Proxmox storage | `vzdump` (full image, includes all data) |
+| Pulse data | `/docker/homelab/pulse/pulse-data` | included in the VM backup; also archive it |
+| Hermes data | `~/.hermes` (uid 10000) | included in the VM backup; also archive with sudo |
+| Arr, Plex, Jellyfin configs | `/docker/homelab/media/arr`, `/docker/plex`, `/docker/jellyfin` | included in the VM backup |
+| Tofu state | `infra/terraform.tfstate` (local, gitignored) | copy outside the repo after every apply |
+| age private key | `~/.config/sops/age/keys.txt` | password manager (never in git) |
+
+Schedule the VM backup in Proxmox (Datacenter → Backup → Add) and keep at least one copy off the Proxmox host. Backups on the same disk as the VM don't protect against disk failure.
+
+Manual VM backup:
+
+```bash
+# on the PVE shell
+vzdump 104 --mode snapshot --storage <storage> --compress zstd
+```
+
+### Restore the VM from backup
+
+The fastest recovery is restoring the full image. On the PVE shell:
+
+```bash
+qmrestore /var/lib/vz/dump/vzdump-qemu-104-<timestamp>.vma.zst 104 --storage local-lvm --force
+```
+
+Then start VM 104 and check the stacks. Ansible is safe to re-run afterwards, because each role backs up the files it replaces.
+
+### Rebuild from scratch (no backup)
+
+This recreates the VM shell and the stacks, but not the data. Tofu can't create a new VM yet: `servarr.tf` only imports the existing one. Creating it needs a disk source (cloud image or template), which is still to be added.
+
+1. Remove `prevent_destroy` from `infra/servarr.tf` on purpose, then `tofu apply`.
+2. Bootstrap the OS: `emrecan` user and SSH key, Docker, and the CIFS mount in `/etc/fstab` with `/home/emrecan/.smbcredentials`. A bootstrap role for this is still to be written.
+3. Restore the data archives into the paths in the table above.
+4. Run `ansible-playbook -i ansible/inventory.yml ansible/site.yml`.
+5. Manual steps that can't be automated:
+   - Hardware transcoding: add the iGPU to VM 104 (`hostpci0`, `0000:00:02`) as `root@pam`. The API token can't do this.
+   - Hermes: Copilot auth (`docker exec -it hermes hermes model`).
+   - Plex: sign in and claim the server if the data wasn't restored.
+   - Arr apps: re-link indexers and download clients if the configs weren't restored.
+
 ## Adding a new stack
 
 1. Add `<name>/compose.yml` (and `.env.sops` if it needs secrets).

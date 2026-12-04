@@ -1,0 +1,109 @@
+---
+# Host bootstrap for a fresh or rebuilt VM. Idempotent: on the current servarr
+# it changes nothing. Needs sudo (run with -K).
+
+- name: Accept apt repository metadata changes (Ubuntu suite renames)
+  ansible.builtin.command: apt-get update --allow-releaseinfo-change
+  changed_when: false
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - cifs-utils
+      - ca-certificates
+      - curl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Check whether Docker is installed
+  ansible.builtin.stat:
+    path: /usr/bin/docker
+  register: docker_bin
+
+- name: Add Docker apt key and repository
+  when: not docker_bin.stat.exists
+  block:
+    - name: Ensure keyring directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Download Docker GPG key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+
+    - name: Add Docker apt repository
+      ansible.builtin.apt_repository:
+        repo: >-
+          deb [arch={{ ansible_architecture | replace('x86_64', 'amd64') | replace('aarch64', 'arm64') }}
+          signed-by=/etc/apt/keyrings/docker.asc]
+          https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable
+        state: present
+        filename: docker
+
+    - name: Install Docker packages
+      ansible.builtin.apt:
+        name: "{{ docker_packages }}"
+        state: present
+        update_cache: true
+
+- name: Enable and start Docker
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Ensure user is in docker and render groups (render is needed for /dev/dri)
+  ansible.builtin.user:
+    name: "{{ bootstrap_user }}"
+    groups:
+      - docker
+      - render
+    append: true
+
+- name: Ensure SSH key for {{ bootstrap_user }} is authorized
+  ansible.posix.authorized_key:
+    user: "{{ bootstrap_user }}"
+    state: present
+    key: "{{ lookup('ansible.builtin.file', bootstrap_ssh_pubkey) }}"
+  when: lookup('ansible.builtin.file', bootstrap_ssh_pubkey, errors='ignore') != ''
+
+- name: Decrypt Samba credentials on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../ansible/secrets/smb.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false  # read-only; needed so check runs get the credentials too
+  changed_when: false
+  register: smb_env
+  no_log: true
+
+- name: Set Samba credential facts
+  ansible.builtin.set_fact:
+    smb_user: "{{ (smb_env.stdout | regex_findall('(?m)^SMB_USER=(.*)$')) | first }}"
+    smb_password: "{{ (smb_env.stdout | regex_findall('(?m)^SMB_PASSWORD=(.*)$')) | first }}"
+  no_log: true
+
+- name: Write Samba credentials file (mode 600)
+  ansible.builtin.template:
+    src: smbcredentials.j2
+    dest: "{{ smb_credentials_file }}"
+    owner: "{{ bootstrap_user }}"
+    group: "{{ bootstrap_user }}"
+    mode: "0600"
+  no_log: true
+
+- name: Ensure /data CIFS entry in fstab (automount, not mounted here)
+  ansible.posix.mount:
+    path: "{{ smb_mountpoint }}"
+    src: "{{ smb_server }}"
+    fstype: cifs
+    opts: "uid=1000,gid=1000,credentials={{ smb_credentials_file }},_netdev,nofail,x-systemd.automount,iocharset=utf8"
+    dump: "0"
+    passno: "0"
+    state: present
+  notify: Reload systemd

@@ -20,6 +20,7 @@
     cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../hermes/.env.sops
   delegate_to: localhost
   become: false
+  check_mode: false  # read-only; lets check runs see the decrypted env
   changed_when: false
   register: hermes_env
   no_log: true

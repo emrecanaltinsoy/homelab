@@ -1,4 +1,10 @@
 ---
+- name: Bootstrap servarr host (user, Docker, CIFS mount)
+  hosts: servarr
+  become: true
+  roles:
+    - bootstrap
+
 - name: Deploy Pulse on servarr
   hosts: servarr
   become: false
