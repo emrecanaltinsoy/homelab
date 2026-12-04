@@ -15,3 +15,9 @@ import {
   to = proxmox_storage_directory.vault_backups
   id = "vault-backups"
 }
+
+# Local directory storage (content types extended for cloud images).
+import {
+  to = proxmox_storage_directory.local
+  id = "local"
+}
