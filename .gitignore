@@ -1,1 +1,6 @@
 .env
+
+# OpenTofu
+.terraform/
+*.tfstate
+*.tfstate.*
