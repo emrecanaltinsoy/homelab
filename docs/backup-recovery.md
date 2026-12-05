@@ -54,6 +54,21 @@ qmrestore /vault/backups/dump/vzdump-qemu-104-<timestamp>.vma.zst 104 --storage 
 
 Note: restoring the archive also restores its PCI passthrough line, and that needs `root@pam`. The restore must run on the PVE shell as root, not through the API. Start the VM and check the stacks. Ansible is safe to re-run afterwards, because each role backs up the files it replaces.
 
+## Restore an LXC from backup
+
+Containers (media 100, network 101, gitea 103) are backed up as `.tar.zst` archives (the `.tar` from before Dec 6 is uncompressed). On the PVE shell, stop the container and make sure it's gone, then restore it under the same ID:
+
+```bash
+pct stop 101                     # if it's still running
+pct destroy 101 --purge          # only if you're replacing it
+pct restore 101 /vault/backups/dump/vzdump-lxc-101-<timestamp>.tar.zst --storage local-lvm --force
+pct start 101
+```
+
+Use `--storage vault` for a container whose data lives on the vault pool. Check the restored container, then rerun the Ansible plays. Each container's data (NPM database, gitea repos, the media config) comes back with the archive. The media share on `/data` is excluded from backups, so restore it separately.
+
+Tofu's state doesn't change on a restore, because the container keeps its ID and settings.
+
 A test restore to a new VM ID (204) failed on the `hostpci0` line when it was run through the API. A second attempt from the shell was stopped before it finished, and VM 204 was purged. The restore test is still open.
 
 ## Rebuild from scratch (no backup)

@@ -32,13 +32,84 @@ After changing values, check with `ansible-playbook ... --check --diff -K` and `
 
 ## Order for a new host
 
-1. Set the Proxmox node values and create the API token ([Proxmox](infra.md)).
-2. Create the ZFS datasets and volumes on the host ([Proxmox host prerequisites](infra.md#proxmox-host-prerequisites)). Then create or import the VMs and containers with `tofu apply`. On a new node, set `fresh_host=true` (see [Proxmox](infra.md#fresh-host)). Then run `lxc-bootstrap.yml` for each new container.
-3. Set the host IPs and the MAC reservations on the router.
-4. `ssh-copy-id` to each host.
-5. Bootstrap and deploy, then the qBittorrent password and the wiring ([Apps](apps.md#rebuild-order)).
-6. Restore data from a backup if you have one ([Backup and recovery](backup-recovery.md#restore-the-vm-from-backup)).
-7. Do the manual steps ([Apps](apps.md#manual-steps)).
+Placeholders are in `<angle brackets>`. Examples in parentheses assume the new node is `pve2` with a ZFS pool named `tank`. Run the commands in order. Each step depends on the one before.
+
+**On the new Proxmox node (root shell)**
+
+```bash
+# 1. Backup dataset (the backup storage in infra/storage.tf expects vault/backups; use your pool, e.g. tank/backups, and match backup_path)
+zfs create <pool>/backups
+
+# 2. API user and token for Tofu (see infra.md, "The API token", for the full list)
+pveum user add tofu@pve --comment "OpenTofu IaC"
+pveum aclmod / -user tofu@pve -role PVEVMAdmin
+pveum aclmod / -user tofu@pve -role PVEDatastoreAdmin
+pveum aclmod / -user tofu@pve -role PVESDNUser
+pveum role add TofuHomelab -privs "VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Monitor VM.PowerMgmt Datastore.Allocate Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit SDN.Use SDN.Audit Sys.Audit Sys.Modify"
+pveum aclmod / -token "tofu@pve!iac" -role TofuHomelab
+pveum user token add tofu@pve iac --privsep 1 --comment "homelab"   # prints the secret once
+```
+
+**On your workstation**
+
+```bash
+cd ~/Projects/homelab
+export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+
+# 3. Put the endpoint, token, and admin password in infra/.env.sops (sops edits in place)
+sops --input-type dotenv --output-type dotenv infra/.env.sops
+#   PROXMOX_VE_ENDPOINT=https://<node-ip>:8006/
+#   PROXMOX_VE_API_TOKEN=tofu@pve!iac=<secret>
+#   TF_VAR_admin_password=<admin password>
+
+# 4. Load the env (see infra.md, "Running it")
+set -a; source <(sops --decrypt --input-type dotenv --output-type dotenv infra/.env.sops); set +a
+
+# 5. Check the plan. Set the node name, and any storages or bridges that differ, in infra/variables.tf or with -var.
+tofu -chdir=infra plan -var 'pve_node=<node-name>' -var 'fresh_host=true'
+
+# 6. Create what's missing: containers from the template, servarr from the cloud image, storages, and the backup job
+tofu -chdir=infra apply -var 'pve_node=<node-name>' -var 'fresh_host=true'
+
+# 7. Save the state outside the repo
+scripts/backup-tofu-state.sh
+```
+
+**Manual, in the Proxmox UI (as root@pam)**
+
+8. **Servarr (VM 104):** Hardware, Add, PCI Device, `0000:00:02`. Then start it.
+9. **Home Assistant (VM 105):** Hardware, Add, USB Device, `10c4:ea60`. Then restore its disk from backup, or install it fresh.
+
+**Users on the new containers**
+
+10. Update the `ansible_host` values in `ansible/inventory.yml` if the new node uses different addresses. Then bootstrap each new container (the root key comes from Tofu):
+    ```bash
+    ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root --limit media
+    ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root --limit network
+    ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root --limit gitea
+    ```
+
+**Services**
+
+11. Deploy servarr, Samba on media, and NPM on network. It asks for the sudo password:
+    ```bash
+    ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
+    ```
+12. Restore the data from backup. It isn't automated: the media share, gitea, the NPM database, and Home Assistant.
+13. Set the qBittorrent password. On a fresh install, the temporary one is in its logs:
+    ```bash
+    SERVARR=emrecan@<servarr-ip> scripts/set-qbittorrent-password.py
+    ```
+14. Wire the arr apps:
+    ```bash
+    ansible-playbook -i ansible/inventory.yml ansible/site.yml --limit servarr -e wire_apps=true -K
+    ```
+15. Do the manual steps in [Apps](apps.md#manual-steps).
+
+**Caveats**
+- The `fresh_host` path hasn't run end to end on a new node. Expect at least one fix on the first run.
+- Each host's router reservation has to match `ansible/inventory.yml`, or the addresses won't line up.
+- The live node's addresses and MACs are in `infra/variables.tf` and `ansible/inventory.yml`. A new node on the same network needs different ones, or the live hosts must be off.
 
 ## Rebuild test
 

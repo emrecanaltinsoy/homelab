@@ -29,7 +29,7 @@ A new container needs a one-time bootstrap (creates the admin user). Run `ansibl
 | `jellyfin` | `media/jellyfin/compose.yml` | |
 | `samba` | media LXC (100), not a compose stack | Serves `/data` only. Sets the top level of `/data` to the admin user (not recursive). Password from `ansible/secrets/smb.env.sops` |
 | `media_first_run` | Jellyfin and Seerr APIs | Fresh installs only: Jellyfin wizard, admin, libraries (Movies, Shows, Music under `/data`), and Seerr's first admin and initialize. Each step checks first. Logins from `ansible/secrets/apps.env.sops` |
-| `container_bootstrap` | fresh media LXC (100) only | Creates the admin user. Run once with `ansible/lxc-bootstrap.yml`, not part of `site.yml`. See [Proxmox](infra.md#creating-the-media-lxc-from-scratch) |
+| `container_bootstrap` | new containers only (media, network, gitea) | Creates the admin user. Run once per new container with `ansible/lxc-bootstrap.yml --limit <host>`, not part of `site.yml`. See [Proxmox](infra.md#fresh-host) |
 
 Before writing files, each role backs up the existing `compose.yml` and `.env` on the host as `*~` files.
 

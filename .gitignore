@@ -4,3 +4,6 @@
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Local plans (not committed)
+plans/

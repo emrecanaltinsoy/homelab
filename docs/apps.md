@@ -74,6 +74,8 @@ pct exec 101 -- passwd emrecan   # type the admin password (from sops), not the 
 
 Then check: `ssh emrecan@192.168.1.116 id`.
 
+**Gitea (103, `192.168.1.94`)** was set up the same way, with `103` in place of `101` and the address above. Its user has sudo but no `docker` group, because gitea doesn't run Docker. Check with `ssh emrecan@192.168.1.94 'id && sudo -v && echo sudo-ok'`.
+
 **Cut-over from the old setup** (the NPM container is `proxy-nginx-proxy-manager-1`, managed from Portainer at `/data/compose/1`). Expect a short outage on ports 80, 81, and 443:
 
 ```bash

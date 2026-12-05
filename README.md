@@ -21,6 +21,7 @@ Start with [Setup](docs/setup.md) if you're new to the repo. When moving to a ne
 ansible/      Playbook, roles, inventory, group_vars, encrypted secrets
 infra/        OpenTofu for Proxmox guests, storage, and backups
 media/        Compose files and encrypted env files for the media stacks
+network/      Compose file for Nginx Proxy Manager (network LXC 101)
 hermes/, pulse/, media/plex, media/jellyfin, media/arr
               Compose files and encrypted env files for each stack
 scripts/      Helper scripts (backup pull, Tofu state backup, qBittorrent password)

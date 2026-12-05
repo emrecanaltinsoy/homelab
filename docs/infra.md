@@ -123,4 +123,4 @@ ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
 
 ## Test VM
 
-`infra/test-vm.tf` defines the Ubuntu cloud image used for servarr, and `infra/media-template.tf` the Debian 12 template used for the media LXC. Both are kept on `local`. The test VM from the create-path check (VM 210) was destroyed.
+`infra/test-vm.tf` defines the Ubuntu cloud image used for servarr, and `infra/media-template.tf` the Debian 12 template used by the media, network, and gitea containers. Both are kept on `local`. The test VM from the create-path check (VM 210) was destroyed.
