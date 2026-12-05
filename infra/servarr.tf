@@ -38,6 +38,8 @@ resource "proxmox_virtual_environment_vm" "servarr" {
     interface    = "scsi0"
     size         = 50
     iothread     = true
+    # Used only when VM 104 is created from scratch (cloud image, resized to 50G).
+    import_from  = proxmox_virtual_environment_download_file.noble_cloud_image.id
   }
 
   scsi_hardware = "virtio-scsi-single"
@@ -53,6 +55,20 @@ resource "proxmox_virtual_environment_vm" "servarr" {
     type = "l26"
   }
 
+  # Used only when the VM is created from scratch. The live VM was imported, so these
+  # are ignored after creation.
+  initialization {
+    user_account {
+      username = "emrecan"
+      keys     = [trimspace(file(pathexpand("~/.ssh/id_ed25519.pub")))]
+    }
+    ip_config {
+      ipv4 {
+        address = "dhcp"
+      }
+    }
+  }
+
   lifecycle {
     # Guard against accidental destroy. Remove only for a deliberate rebuild.
     prevent_destroy = true
@@ -60,6 +76,7 @@ resource "proxmox_virtual_environment_vm" "servarr" {
       hostpci,
       tags,
       initialization,
+      disk[0].import_from,
     ]
   }
 }
