@@ -45,7 +45,7 @@ Run on the test VM (`servarr-rebuild`, VM 204) with the same spec and MAC as ser
 - [x] Bootstrap: packages, Docker, `/docker`, `/data` mount point, `/data` automount, the CIFS mount
 - [x] Stacks start: pulse, hermes (dashboard), arr, plex, jellyfin, samba is on the media LXC (unchanged)
 - [x] Arr `config.xml` seeded: Sonarr, Radarr, Lidarr, and Prowlarr return 200 with the seeded keys
-- [ ] Bazarr `config.yaml` seeded and checked (not verified yet)
+- [x] Bazarr `config.yaml` seeded: the seeded key returns 200, and no key returns 401
 - [x] qBittorrent password set with `scripts/set-qbittorrent-password.py` (temporary password path)
 - [x] Wiring: root folders, qBittorrent clients, Prowlarr links (`-e wire_apps=true`)
 - [ ] Hermes Copilot login (manual)
