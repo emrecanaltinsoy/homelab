@@ -12,6 +12,11 @@
       - cifs-utils
       - ca-certificates
       - curl
+      - python3
+      - sudo
+      - qemu-guest-agent
+      - intel-media-va-driver-non-free  # QuickSync for Plex and Jellyfin
+      - vainfo
     state: present
     update_cache: true
     cache_valid_time: 3600
