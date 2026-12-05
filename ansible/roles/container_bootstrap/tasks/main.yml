@@ -1,0 +1,61 @@
+---
+# First-run setup for a fresh media LXC (created by Tofu from the Debian template).
+# Runs as root (the key and root password come from infra/media.tf). Creates the admin
+# user, sudo, and SSH key. Idempotent: on the live container it changes nothing except
+# what's missing.
+
+- name: Install sudo and CA certificates (python3 is installed by the play's raw step)
+  ansible.builtin.apt:
+    name:
+      - sudo
+      - ca-certificates
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Read the admin password from infra/.env.sops on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../infra/.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: infra_env
+  no_log: true
+
+- name: Set the admin password hash fact (used only when the user is created)
+  ansible.builtin.set_fact:
+    admin_password_hash: "{{ (infra_env.stdout | regex_findall('(?m)^TF_VAR_admin_password=(.*)$')) | first | password_hash('sha512') }}"
+  no_log: true
+
+- name: Ensure admin group exists with GID {{ service_gid }}
+  ansible.builtin.group:
+    name: "{{ container_admin_user }}"
+    gid: "{{ service_gid }}"
+
+- name: Ensure admin user exists with UID {{ service_uid }}
+  ansible.builtin.user:
+    name: "{{ container_admin_user }}"
+    uid: "{{ service_uid }}"
+    group: "{{ container_admin_user }}"
+    groups: sudo
+    append: true
+    shell: /bin/bash
+    create_home: true
+    password: "{{ admin_password_hash }}"
+    update_password: on_create  # never reset the password of an existing user
+  no_log: true
+
+- name: Ensure SSH key for {{ container_admin_user }} is authorized
+  ansible.posix.authorized_key:
+    user: "{{ container_admin_user }}"
+    state: present
+    key: "{{ lookup('ansible.builtin.file', ssh_pubkey_path) }}"
+
+- name: Ensure the admin user's home directory is owned by the admin user
+  ansible.builtin.file:
+    path: "/home/{{ container_admin_user }}"
+    state: directory
+    owner: "{{ container_admin_user }}"
+    group: "{{ container_admin_user }}"
+    mode: "0750"

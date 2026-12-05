@@ -10,4 +10,10 @@ resource "proxmox_virtual_environment_download_file" "noble_cloud_image" {
 
   # Wait until `local` accepts the import content type.
   depends_on = [proxmox_storage_directory.local]
+
+  lifecycle {
+    # Imported from the existing file, which has no URL in state. Changing the URL
+    # here must not re-download the image.
+    ignore_changes = [url]
+  }
 }

@@ -1,0 +1,4 @@
+---
+# Admin user created in a fresh container. Same name and IDs as the VMs, so the samba
+# role and the /data share ownership stay the same (service_uid/service_gid).
+container_admin_user: emrecan

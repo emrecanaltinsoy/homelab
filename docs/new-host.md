@@ -30,7 +30,7 @@ After changing values, check with `ansible-playbook ... --check --diff -K` and `
 ## Order for a new host
 
 1. Set the Proxmox node values and create the API token ([Proxmox](infra.md)).
-2. Create or import the VMs and containers with `tofu apply`.
+2. Create or import the VMs and containers with `tofu apply`. For a fresh media LXC, create the `/data` volume first and run `media-bootstrap.yml` ([Proxmox](infra.md#creating-the-media-lxc-from-scratch)).
 3. Set the host IPs and the MAC reservations on the router.
 4. `ssh-copy-id` to each host.
 5. Bootstrap and deploy, then the qBittorrent password and the wiring ([Apps](apps.md#rebuild-order)).

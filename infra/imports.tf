@@ -21,3 +21,9 @@ import {
   to = proxmox_storage_directory.local
   id = "local"
 }
+
+# Nightly backup job (created by hand, then managed here).
+import {
+  to = proxmox_backup_job.nightly
+  id = "backup-51df4dcc-9a3c-4c82-8c3e-88d7e0859124"
+}

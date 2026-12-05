@@ -60,6 +60,25 @@ If VM 104 is missing, `tofu apply` creates it from the cloud image, with the sam
 
 Passthrough isn't in the config, so creation doesn't need `root@pam`. Add it by hand afterwards (see [Apps](apps.md#manual-steps)).
 
+## Creating the media LXC from scratch
+
+If container 100 is missing, `tofu apply` creates it from the Debian 12 template (`infra/media-template.tf`, cached on `local`), with a 32G root disk on `local-lvm`, 2G RAM, and root's SSH key and password from `infra/media.tf`. The `/data` mount uses the existing `vault:subvol-100-disk-0` volume name, so on a fresh host it must exist first. Create it on the host shell before the apply:
+
+```bash
+pvesm alloc vault 100 subvol-100-disk-0 700G --format subvol
+```
+
+Check the name with `pvesm list vault` on the live host. This path has not been tested end to end.
+
+Then run the one-time bootstrap, which creates the admin user, and the normal playbook:
+
+```bash
+ansible-playbook -i ansible/inventory.yml ansible/media-bootstrap.yml -e ansible_user=root
+ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
+```
+
+`media-bootstrap.yml` connects as root, because the inventory's `ansible_user` overrides it otherwise. It creates `emrecan` (UID/GID 1000, sudo, SSH key) with the admin password from `infra/.env.sops`. It only sets the password when the user is created, so it never changes an existing user.
+
 ## Test VM
 
 `infra/test-vm.tf` defines the cloud image used above (kept on `local`). The test VM from the create-path check (VM 210) was destroyed.
