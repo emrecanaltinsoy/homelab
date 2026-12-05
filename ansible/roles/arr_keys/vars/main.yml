@@ -1,0 +1,8 @@
+---
+arr_root: /docker/homelab/media/arr
+# app directory name -> sops variable holding its API key
+arr_apps:
+  sonarr: SONARR_API_KEY
+  radarr: RADARR_API_KEY
+  lidarr: LIDARR_API_KEY
+  prowlarr: PROWLARR_API_KEY

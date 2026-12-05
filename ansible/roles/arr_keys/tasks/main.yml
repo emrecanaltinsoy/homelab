@@ -1,0 +1,20 @@
+---
+# Seed each arr app's config.xml with its API key, but only when the file doesn't
+# exist yet (fresh install). Existing apps are not modified.
+
+- name: Decrypt arr API keys on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../ansible/secrets/arr.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: arr_keys_env
+  no_log: true
+
+- name: Seed config.xml for each arr app that has none yet
+  ansible.builtin.include_tasks: seed_app.yml
+  loop: "{{ arr_apps | dict2items }}"
+  loop_control:
+    loop_var: app
+    label: "{{ app.key }}"

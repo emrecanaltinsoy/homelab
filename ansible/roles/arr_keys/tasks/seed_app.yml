@@ -1,0 +1,22 @@
+---
+- name: "{{ app.key }}: ensure config directory exists (owned by the service user)"
+  ansible.builtin.file:
+    path: "{{ arr_root }}/{{ app.key }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+
+- name: "{{ app.key }}: check for existing config.xml"
+  ansible.builtin.stat:
+    path: "{{ arr_root }}/{{ app.key }}/config.xml"
+  register: arr_config
+
+- name: "{{ app.key }}: write config.xml with API key (fresh install only)"
+  ansible.builtin.template:
+    src: config.xml.j2
+    dest: "{{ arr_root }}/{{ app.key }}/config.xml"
+    mode: "0644"
+  vars:
+    arr_api_key: "{{ (arr_keys_env.stdout | regex_findall('(?m)^' ~ app.value ~ '=(.*)$')) | first }}"
+  no_log: true
+  when: not arr_config.stat.exists

@@ -17,6 +17,12 @@
   roles:
     - hermes
 
+- name: Seed arr API keys (fresh installs only)
+  hosts: servarr
+  become: false
+  roles:
+    - arr_keys
+
 - name: Deploy arr stack on servarr
   hosts: servarr
   become: false
