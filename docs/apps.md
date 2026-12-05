@@ -70,3 +70,20 @@ These can't be automated yet, or need a person to sign in.
 - **Jellyfin:** the admin account (from sops) and libraries, through the startup wizard, until its API setup is written.
 - **Seerr:** the setup wizard, until its API setup is written.
 - **Backups:** copy the archives off the host with `scripts/pull-backups.sh` (see [Backup and recovery](backup-recovery.md#copy-archives-off-the-host)).
+- **Network LXC (101), USB serial devices:** Tofu doesn't manage these raw lines, so a rebuilt container needs them added by hand. Edit `/etc/pve/lxc/101.conf` on the PVE host (root) and add:
+
+  ```
+  lxc.cgroup2.devices.allow: a
+  lxc.cap.drop:
+  lxc.cgroup2.devices.allow: c 188:* rwm
+  lxc.cgroup2.devices.allow: c 189:* rwm
+  lxc.mount.entry: /dev/serial/by-id  dev/serial/by-id  none bind,optional,create=dir
+  lxc.mount.entry: /dev/ttyUSB0       dev/ttyUSB0       none bind,optional,create=file
+  lxc.mount.entry: /dev/ttyUSB1       dev/ttyUSB1       none bind,optional,create=file
+  lxc.mount.entry: /dev/ttyACM0       dev/ttyACM0       none bind,optional,create=file
+  lxc.mount.entry: /dev/ttyACM1       dev/ttyACM1       none bind,optional,create=file
+  ```
+
+- **Home Assistant (VM 105), USB stick:** add `usb0: host=10c4:ea60` as `root@pam` in the Proxmox UI (Hardware, Add, USB Device). The token can't set it, and Tofu ignores `usb` (see `infra/guests.tf`). The ID is a Silicon Labs CP210x USB-serial adapter.
+- **After a kernel upgrade:** reinstall `linux-modules-extra-$(uname -r)` on servarr and the media LXC (see [New host](new-host.md#rebuild-test)). The CIFS mount needs it.
+- **After a servarr rebuild:** the SSH host key changes. Run `ssh-keygen -R 192.168.1.130` on this machine.

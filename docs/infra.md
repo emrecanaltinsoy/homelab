@@ -61,6 +61,18 @@ State is local in `infra/terraform.tfstate` and is gitignored. It's the only rec
 
 Guard rails: `servarr` and `media` have `prevent_destroy = true`. Removing that flag is a deliberate step for a rebuild.
 
+## Proxmox host prerequisites
+
+Tofu creates storage definitions and guests, but it can't create the ZFS datasets and volumes they point to. On a fresh `pve` host, create these first, on the PVE shell:
+
+```bash
+zfs create vault/backups                       # backup target for vault-backups (infra/storage.tf)
+pvesm alloc vault 100 subvol-100-disk-0 700G --format subvol   # /data in LXC 100
+pvesm alloc vault 103 subvol-103-disk-0 50G --format subvol    # /gitea in LXC 103
+```
+
+Check the names with `pvesm list vault`. The media LXC section below has the same `/data` command. The volumes hold data, so on the live host they already exist and these must not be run there.
+
 ## Creating servarr from scratch
 
 If VM 104 is missing, `tofu apply` creates it from the cloud image, with the same spec as before (4 vCPU, 8 GB RAM, 50 GB disk), and cloud-init for the admin user and SSH key. Settings that matter only for creation (`import_from`, `initialization`) are ignored after import, so the live VM plans clean. This path is planned but not yet tested end to end; see the rebuild test in [Backup and recovery](backup-recovery.md#rebuild-from-scratch-no-backup).
