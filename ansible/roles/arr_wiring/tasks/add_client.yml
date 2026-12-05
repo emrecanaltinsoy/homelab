@@ -3,6 +3,7 @@
 # Expects: client_app, client_present, client_schema_name, client_name,
 # client_overrides (dict of field name -> value).
 - name: "{{ client_app.name }}: read {{ client_name }} client schema"
+  check_mode: false  # read-only, so check runs can see the result
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ client_app.port }}/api/{{ client_app.ver }}/downloadclient/schema"
     headers: { X-Api-Key: "{{ arr_api_keys[client_app.name] }}" }

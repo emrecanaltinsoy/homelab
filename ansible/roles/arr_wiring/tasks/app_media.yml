@@ -1,5 +1,6 @@
 ---
 - name: "{{ app.name }}: list root folders"
+  check_mode: false  # read-only, so check runs can see the result
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ app.port }}/api/{{ app.ver }}/rootfolder"
     headers: { X-Api-Key: "{{ arr_api_keys[app.name] }}" }
@@ -8,6 +9,7 @@
   no_log: true
 
 - name: "{{ app.name }}: read profiles (Lidarr needs default profile IDs for root folders)"
+  check_mode: false  # read-only, so check runs can see the result
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ app.port }}/api/{{ app.ver }}/{{ item }}"
     headers: { X-Api-Key: "{{ arr_api_keys[app.name] }}" }
@@ -39,6 +41,7 @@
   no_log: true
 
 - name: "{{ app.name }}: list download clients"
+  check_mode: false  # read-only, so check runs can see the result
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ app.port }}/api/{{ app.ver }}/downloadclient"
     headers: { X-Api-Key: "{{ arr_api_keys[app.name] }}" }

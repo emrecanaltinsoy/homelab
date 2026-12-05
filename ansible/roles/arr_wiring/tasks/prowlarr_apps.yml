@@ -1,6 +1,7 @@
 ---
 # Adds target (Sonarr, Radarr, or Lidarr) to Prowlarr as an application so indexers sync.
 - name: "Prowlarr - list applications"
+  check_mode: false  # read-only, so check runs can see the result
   ansible.builtin.uri:
     url: "http://127.0.0.1:9696/api/v1/applications"
     headers: { X-Api-Key: "{{ arr_api_keys.prowlarr }}" }
@@ -8,6 +9,7 @@
   no_log: true
 
 - name: "Prowlarr - read application schema"
+  check_mode: false  # read-only, so check runs can see the result
   ansible.builtin.uri:
     url: "http://127.0.0.1:9696/api/v1/applications/schema"
     headers: { X-Api-Key: "{{ arr_api_keys.prowlarr }}" }

@@ -37,22 +37,19 @@
     label: "{{ item.item }}"
   no_log: true
 
-- name: Wait for Sonarr, Radarr, Lidarr, and Prowlarr APIs
-  ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ item.port }}/api/{{ item.ver }}/system/status"
-    headers:
-      X-Api-Key: "{{ arr_api_keys[item.name] }}"
-    status_code: 200
+- name: Wait for the Sonarr, Radarr, Lidarr, and Prowlarr APIs
+  ansible.builtin.include_tasks: wait_api.yml
   loop:
     - { name: sonarr, port: 8989, ver: v3 }
     - { name: radarr, port: 7878, ver: v3 }
     - { name: lidarr, port: 8686, ver: v1 }
     - { name: prowlarr, port: 9696, ver: v1 }
-  retries: 30
-  delay: 5
-  register: api_up
-  until: api_up.status == 200
-  no_log: true
+  loop_control:
+    loop_var: wait_app
+    label: "{{ wait_app.name }}"
+
+- name: Bazarr connections to Sonarr and Radarr
+  ansible.builtin.include_tasks: bazarr.yml
 
 - name: Root folders and download clients for Sonarr, Radarr, and Lidarr
   ansible.builtin.include_tasks: app_media.yml

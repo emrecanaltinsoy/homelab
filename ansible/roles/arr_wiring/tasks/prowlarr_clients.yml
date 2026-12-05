@@ -1,5 +1,6 @@
 ---
 - name: Prowlarr - list download clients
+  check_mode: false  # read-only, so check runs can see the result
   ansible.builtin.uri:
     url: "http://127.0.0.1:9696/api/v1/downloadclient"
     headers: { X-Api-Key: "{{ arr_api_keys.prowlarr }}" }

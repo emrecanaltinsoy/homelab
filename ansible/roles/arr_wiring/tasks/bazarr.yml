@@ -1,0 +1,50 @@
+---
+# Bazarr: connect Sonarr and Radarr through Bazarr's settings API. Container names are
+# used as hosts (same servarrnetwork). Only posts when a setting differs.
+- name: Bazarr - read its API key from config.yaml
+  ansible.builtin.slurp:
+    src: "{{ arr_root }}/bazarr/config/config.yaml"
+  register: bazarr_config
+  no_log: true
+
+- name: Bazarr - set the API key fact
+  ansible.builtin.set_fact:
+    bazarr_api_key: "{{ (bazarr_config.content | b64decode | regex_findall('(?ms)^auth:.*?^\\s+apikey:\\s*(\\S+)') | first) | replace(\"'\", '') | replace('\"', '') }}"
+  no_log: true
+
+- name: Bazarr - read current settings
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:6767/api/system/settings"
+    headers: { X-API-KEY: "{{ bazarr_api_key }}" }
+    return_content: true
+  register: bazarr_settings
+  no_log: true
+
+- name: Bazarr - post Sonarr and Radarr connections when they differ
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:6767/api/system/settings"
+    method: POST
+    headers: { X-API-KEY: "{{ bazarr_api_key }}" }
+    body_format: form-urlencoded
+    body:
+      settings-general-use_sonarr: "true"
+      settings-general-use_radarr: "true"
+      settings-sonarr-ip: sonarr
+      settings-sonarr-port: "8989"
+      settings-sonarr-ssl: "false"
+      settings-sonarr-base_url: ""
+      settings-sonarr-apikey: "{{ arr_api_keys.sonarr }}"
+      settings-radarr-ip: radarr
+      settings-radarr-port: "7878"
+      settings-radarr-ssl: "false"
+      settings-radarr-base_url: ""
+      settings-radarr-apikey: "{{ arr_api_keys.radarr }}"
+    status_code: [200, 204]
+  when: >-
+    (bazarr_settings.json.sonarr.ip != 'sonarr') or (bazarr_settings.json.sonarr.port | int != 8989)
+    or (bazarr_settings.json.sonarr.apikey != arr_api_keys.sonarr)
+    or (bazarr_settings.json.radarr.ip != 'radarr') or (bazarr_settings.json.radarr.port | int != 7878)
+    or (bazarr_settings.json.radarr.apikey != arr_api_keys.radarr)
+    or (not bazarr_settings.json.general.use_sonarr) or (not bazarr_settings.json.general.use_radarr)
+  no_log: true

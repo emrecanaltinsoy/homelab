@@ -1,0 +1,14 @@
+---
+# Waits until one arr app's API answers with its key (the app may still be starting).
+- name: "{{ wait_app.name }} - wait for the API"
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ wait_app.port }}/api/{{ wait_app.ver }}/system/status"
+    headers:
+      X-Api-Key: "{{ arr_api_keys[wait_app.name] }}"
+    status_code: 200
+  register: api_wait
+  until: api_wait.status == 200
+  retries: 30
+  delay: 5
+  no_log: true
