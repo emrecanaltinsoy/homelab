@@ -1,7 +1,8 @@
 ---
 # Nginx Proxy Manager on the network LXC (101). Same pattern as the other stacks: the
 # compose file comes from the repo, and the data folders next to it hold the state
-# (certificates, proxy hosts). The data is never overwritten. See docs/apps.md ("Network LXC").
+# (certificates, proxy hosts). The data is never overwritten. The Cloudflare token for
+# certificates comes from sops. See docs/apps.md ("Network LXC").
 
 - name: Ensure {{ network_dir }} exists
   ansible.builtin.file:
@@ -29,6 +30,35 @@
   loop:
     - data
     - letsencrypt
+
+- name: Decrypt the Cloudflare token on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../ansible/secrets/apps.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: network_apps_env
+  no_log: true
+
+- name: Ensure the certbot credentials folder exists
+  ansible.builtin.file:
+    path: "{{ network_dir }}/letsencrypt/credentials"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Write the Cloudflare DNS credentials for NPM's certificates (from sops)
+  ansible.builtin.copy:
+    dest: "{{ network_dir }}/letsencrypt/credentials/credentials-1"
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      # Cloudflare API token (managed by Ansible from ansible/secrets/apps.env.sops)
+      dns_cloudflare_api_token={{ (network_apps_env.stdout | regex_findall('(?m)^CLOUDFLARE_API_TOKEN=(.*)$')) | first }}
+  no_log: true
 
 - name: Bring up the NPM stack (Portainer is a profile and stays off)
   community.docker.docker_compose_v2:

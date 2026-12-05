@@ -62,8 +62,10 @@ sops --input-type dotenv --output-type dotenv infra/.env.sops
 #   PROXMOX_VE_API_TOKEN=tofu@pve!iac=<secret>
 #   TF_VAR_admin_password=<admin password>
 
-# 4. Load the env (see infra.md, "Running it")
+# 4. Load the env (see infra.md, "Running it"), then use a separate state for this node
 set -a; source <(sops --decrypt --input-type dotenv --output-type dotenv infra/.env.sops); set +a
+tofu -chdir=infra workspace new <node-name>
+tofu -chdir=infra workspace select <node-name>
 
 # 5. Check the plan. Set the node name, and any storages or bridges that differ, in infra/variables.tf or with -var.
 tofu -chdir=infra plan -var 'pve_node=<node-name>' -var 'fresh_host=true'
@@ -71,7 +73,7 @@ tofu -chdir=infra plan -var 'pve_node=<node-name>' -var 'fresh_host=true'
 # 6. Create what's missing: containers from the template, servarr from the cloud image, storages, and the backup job
 tofu -chdir=infra apply -var 'pve_node=<node-name>' -var 'fresh_host=true'
 
-# 7. Save the state outside the repo
+# 7. Save this node's state outside the repo
 scripts/backup-tofu-state.sh
 ```
 
@@ -91,7 +93,7 @@ scripts/backup-tofu-state.sh
 
 **Services**
 
-11. Deploy servarr, Samba on media, and NPM on network. It asks for the sudo password:
+11. Deploy servarr, Samba on media, and NPM on network. NPM's Cloudflare token comes from sops (`CLOUDFLARE_API_TOKEN`), so no manual step. It asks for the sudo password:
     ```bash
     ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
     ```

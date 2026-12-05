@@ -57,7 +57,7 @@ Only root can set PCI passthrough (`hostpci`), so the token can't manage it. See
 
 ## State
 
-State is local in `infra/terraform.tfstate` and is gitignored. It's the only record of what's managed, so back it up after every apply with `scripts/backup-tofu-state.sh` (copies to `~/Backups/homelab-tofu`, outside the repo).
+State is local and gitignored. Each node has its own workspace: `default` is the live node (`infra/terraform.tfstate`), and a new node gets its own (`tofu -chdir=infra workspace new <node>`, then `workspace select`). This keeps a new node's plan from reading the live node's records. It's the only record of what's managed, so back it up after every apply with `scripts/backup-tofu-state.sh`. The script saves the current workspace to `~/Backups/homelab-tofu`, outside the repo.
 
 Guard rails: `servarr` and `media` have `prevent_destroy = true`. Removing that flag is a deliberate step for a rebuild.
 

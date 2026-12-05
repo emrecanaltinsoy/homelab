@@ -99,14 +99,18 @@ ssh root@192.168.1.114 'pct exec 101 -- bash -c "cd /docker/network && docker co
 
 ## Rotating the Cloudflare token (NPM certificates)
 
-NPM uses one Cloudflare API token to prove domain ownership for the wildcard certificate (DNS challenge). The token lives in `/docker/network/letsencrypt/credentials/credentials-1` on the network LXC. NPM writes this file once and doesn't update it from the UI, so edit the file.
+NPM uses one Cloudflare API token to prove domain ownership for the wildcard certificate (DNS challenge). The token is stored in `ansible/secrets/apps.env.sops` as `CLOUDFLARE_API_TOKEN`. The network role writes it to `/docker/network/letsencrypt/credentials/credentials-1` on every run, so the sops value is the source of truth.
 
 1. In Cloudflare, create a new token: **My Profile → API Tokens → Create Token**, with `Zone → DNS → Edit` and `Zone → Zone → Read`, limited to the domain.
-2. In a terminal on your workstation, paste the token at the prompt. Nothing shows while you type:
+2. Put it in sops. The editor opens, so set `CLOUDFLARE_API_TOKEN` to the new value and save:
    ```bash
-   printf "New token: "; read -rs T; echo; ssh root@192.168.1.114 "pct exec 101 -- bash -c 'f=/docker/network/letsencrypt/credentials/credentials-1; sed -i "s|^dns_cloudflare_api_token=.*|dns_cloudflare_api_token=\$1|" \$f && chmod 600 \$f'" _ "$T"; unset T
+   export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+   sops --input-type dotenv --output-type dotenv ansible/secrets/apps.env.sops
    ```
-3. Confirm it changed (prints `1`, never the token): `ssh root@192.168.1.114 'pct exec 101 -- grep -c dns_cloudflare_api_token /docker/network/letsencrypt/credentials/credentials-1'`
+3. Apply it to the network LXC (in a terminal, it asks for the sudo password):
+   ```bash
+   ansible-playbook -i ansible/inventory.yml ansible/site.yml --limit network -K
+   ```
 4. Test a renewal without issuing a certificate: `ssh emrecan@192.168.1.116 'sudo docker exec nginx-proxy-manager certbot renew --dry-run --cert-name npm-1'`. It can take a few minutes, because certbot waits a random delay and then for DNS to propagate. It should end with `Congratulations, all simulated renewals succeeded`.
 5. Revoke the old token in Cloudflare.
 
