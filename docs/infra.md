@@ -63,15 +63,13 @@ Guard rails: `servarr` and `media` have `prevent_destroy = true`. Removing that 
 
 ## Proxmox host prerequisites
 
-Tofu creates storage definitions and guests, but it can't create the ZFS datasets and volumes they point to. On a fresh `pve` host, create these first, on the PVE shell:
+Tofu creates storage definitions and guests, but it can't create the ZFS dataset behind the backup storage. On a fresh `pve` host, create it first, on the PVE shell:
 
 ```bash
-zfs create vault/backups                       # backup target for vault-backups (infra/storage.tf)
-pvesm alloc vault 100 subvol-100-disk-0 700G --format subvol   # /data in LXC 100
-pvesm alloc vault 103 subvol-103-disk-0 50G --format subvol    # /gitea in LXC 103
+zfs create vault/backups   # backup target for vault-backups (infra/storage.tf)
 ```
 
-Check the names with `pvesm list vault`. The media LXC section below has the same `/data` command. The volumes hold data, so on the live host they already exist and these must not be run there.
+The `/data` volume for LXC 100 is created by Proxmox on the first apply (see [Creating the media LXC](#creating-the-media-lxc-from-scratch)). Don't run anything here on the live host: its volumes already exist.
 
 ## Creating servarr from scratch
 
@@ -81,13 +79,13 @@ Passthrough isn't in the config, so creation doesn't need `root@pam`. Add it by 
 
 ## Creating the media LXC from scratch
 
-If container 100 is missing, `tofu apply` creates it from the Debian 12 template (`infra/media-template.tf`, cached on `local`), with a 32G root disk on `local-lvm`, 2G RAM, and root's SSH key and password from `infra/media.tf`. The `/data` mount uses the existing `vault:subvol-100-disk-0` volume name, so on a fresh host it must exist first. Create it on the host shell before the apply:
+If container 100 is missing, `tofu apply` creates it from the Debian 12 template (`infra/media-template.tf`, cached on `local`), with a 32G root disk on `local-lvm`, 2G RAM, and root's SSH key and password from `infra/media.tf`. The `/data` mount is `media_volume`. The default is the existing volume `vault:subvol-100-disk-0`, which is right for the live host. On a fresh host, pass a storage ID so Proxmox creates a new 700G subvolume:
 
 ```bash
-pvesm alloc vault 100 subvol-100-disk-0 700G --format subvol
+tofu -chdir=infra apply -var 'media_volume=vault'
 ```
 
-Check the name with `pvesm list vault` on the live host. This path has not been tested end to end.
+A storage ID as the volume allocates a new one. This was checked with a scratch container (150) and a 1G volume, which Proxmox created as `vault:subvol-150-disk-0`. The media volume itself is then empty, so the share starts empty.
 
 Then run the one-time bootstrap, which creates the admin user, and the normal playbook:
 
