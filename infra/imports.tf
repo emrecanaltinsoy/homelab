@@ -4,12 +4,6 @@ import {
   id = "${var.pve_node}/${var.servarr_vm_id}"
 }
 
-# Media LXC (container 100).
-import {
-  to = proxmox_virtual_environment_container.media
-  id = "${var.pve_node}/${var.media_ct_id}"
-}
-
 # Backup storage on the vault pool.
 import {
   to = proxmox_storage_directory.vault_backups
@@ -29,16 +23,6 @@ import {
 }
 
 # Community-script guests (see guests.tf).
-import {
-  to = proxmox_virtual_environment_container.network
-  id = "${var.pve_node}/101"
-}
-
-import {
-  to = proxmox_virtual_environment_container.gitea
-  id = "${var.pve_node}/103"
-}
-
 import {
   to = proxmox_virtual_environment_vm.homeassistant
   id = "${var.pve_node}/105"

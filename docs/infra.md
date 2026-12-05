@@ -6,7 +6,7 @@ Back to [README](../README.md). Previous: [Deploy](deploy.md). Next: [Backup and
 
 - `servarr` (VM 104), imported from the existing VM. It can also be created from the cloud image if it's missing (see below).
 - `media` (LXC 100), imported from the existing container. It can also be created from the Debian 12 template if it's missing (see below).
-- `network` (LXC 101), `gitea` (LXC 103), and `homeassistant` (VM 105), imported as-is. Raw LXC config and USB passthrough aren't managed (see `infra/guests.tf` and [Apps](apps.md#manual-steps)).
+- `network` (LXC 101), `gitea` (LXC 103), and `homeassistant` (VM 105), imported as-is. The USB passthrough on VM 105 isn't managed (see `infra/homeassistant.tf` and [Apps](apps.md#manual-steps)).
 - The `vault-backups` and `local` storage definitions.
 - The nightly backup job (see [Backup and recovery](backup-recovery.md)).
 
@@ -60,6 +60,14 @@ Only root can set PCI passthrough (`hostpci`), so the token can't manage it. See
 State is local in `infra/terraform.tfstate` and is gitignored. It's the only record of what's managed, so back it up after every apply with `scripts/backup-tofu-state.sh` (copies to `~/Backups/homelab-tofu`, outside the repo).
 
 Guard rails: `servarr` and `media` have `prevent_destroy = true`. Removing that flag is a deliberate step for a rebuild.
+
+## LXC module
+
+`infra/modules/lxc` defines one container. Each LXC has its own file in `infra/` (`media.tf`, `network.tf`, `gitea.tf`) with a module call, its own ID, sizes, mount points, and MAC. VMs (`servarr.tf`, `homeassistant.tf`) are plain resources, since the module is for containers. The module sets the shared guards (`prevent_destroy`, and the attributes that only matter on creation are ignored after import). Network (101) and gitea (103) use it. Media (100) still uses its own resource, and it'll move the same way.
+
+Each module call holds the full creation settings: template, sizes, mounts, and network. Tofu creates a container only when it's missing from state, so an existing one is skipped. A container that's missing from both the host and state is created from the template, without a restore. For gitea's data, `gitea_data_volume` defaults to the existing volume. On a fresh host, set it to `vault` to allocate a new 50G volume.
+
+To move a container to the module, add a `module` block, then a `moved` block from the old resource address to `module.<name>.proxmox_virtual_environment_container.this`, and remove any old import block. `tofu plan` should then show only the move. Apply only when that's the case.
 
 ## Proxmox host prerequisites
 

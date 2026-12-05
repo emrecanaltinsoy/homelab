@@ -37,6 +37,12 @@ variable "media_volume" {
   default     = "vault:subvol-100-disk-0"
 }
 
+variable "gitea_data_volume" {
+  description = "Data volume for /gitea in LXC 103. The default is the existing volume. On a fresh host, use \"vault\" so Proxmox allocates a new one."
+  type        = string
+  default     = "vault:subvol-103-disk-0"
+}
+
 variable "docker_volume" {
   description = "Existing volume for /docker in LXC 100 (on container_storage)."
   type        = string
