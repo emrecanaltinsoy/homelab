@@ -5,7 +5,7 @@ Back to [README](../README.md). Previous: [Deploy](deploy.md). Next: [Backup and
 `infra/` manages Proxmox guests with OpenTofu and the `bpg/proxmox` provider. It manages:
 
 - `servarr` (VM 104), imported from the existing VM. It can also be created from the cloud image if it's missing (see below).
-- `media` (LXC 100), imported from the existing container.
+- `media` (LXC 100), imported from the existing container. It can also be created from the Debian 12 template if it's missing (see below).
 - The `vault-backups` and `local` storage definitions.
 - The nightly backup job (see [Backup and recovery](backup-recovery.md)).
 
@@ -81,4 +81,4 @@ ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
 
 ## Test VM
 
-`infra/test-vm.tf` defines the cloud image used above (kept on `local`). The test VM from the create-path check (VM 210) was destroyed.
+`infra/test-vm.tf` defines the Ubuntu cloud image used for servarr, and `infra/media-template.tf` the Debian 12 template used for the media LXC. Both are kept on `local`. The test VM from the create-path check (VM 210) was destroyed.

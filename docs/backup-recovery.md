@@ -12,7 +12,7 @@ The VM disk holds everything that isn't in git: app databases, logs, Pulse's enc
 | Pulse data | `/docker/homelab/pulse/pulse-data` | included in the VM backup; also archive it |
 | Hermes data | `~/.hermes` (uid 10000) | included in the VM backup; also archive with sudo |
 | Arr, Plex, Jellyfin configs | `/docker/homelab/media/arr`, `/docker/plex`, `/docker/jellyfin` | included in the VM backup |
-| Tofu state | `infra/terraform.tfstate` (local, gitignored) | copy outside the repo after every apply |
+| Tofu state | `infra/terraform.tfstate` (local, gitignored) | back up after every apply with `scripts/backup-tofu-state.sh` (copies to `~/Backups/homelab-tofu`) |
 | age private key | `~/.config/sops/age/keys.txt` | password manager (never in git) |
 
 ## Nightly backup
@@ -57,7 +57,7 @@ A test restore to a new VM ID (204) failed on the `hostpci0` line when it was ru
 
 This recreates the VM and the stacks, but not the app data. In order:
 
-1. **VM:** `tofu apply` creates VM 104 from the cloud image if it's missing (see [Proxmox (OpenTofu)](infra.md#creating-servarr-from-scratch)).
+1. **VM:** `tofu apply` creates VM 104 from the cloud image if it's missing (see [Proxmox (OpenTofu)](infra.md#creating-servarr-from-scratch)). If the media LXC (100) is also missing, see [Creating the media LXC](infra.md#creating-the-media-lxc-from-scratch) first.
 2. **Passthrough:** add `hostpci0 = 0000:00:02` as `root@pam`.
 3. **Bootstrap and deploy:** `ansible-playbook -i ansible/inventory.yml ansible/site.yml -K`. This sets up the user, Docker, the CIFS mount, the stacks, and the arr API keys.
 4. **Wiring:** follow the rebuild order in [Apps](apps.md#rebuild-order).

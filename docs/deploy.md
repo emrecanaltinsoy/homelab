@@ -13,6 +13,8 @@ ansible-playbook -i ansible/inventory.yml ansible/site.yml -K                  #
 
 Plays run in this order: `bootstrap` (servarr), `pulse`, `hermes`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, and `samba` (media LXC).
 
+A fresh media LXC needs a one-time bootstrap first (creates the admin user). Run `ansible/media-bootstrap.yml` as root before `site.yml`, see [Proxmox](infra.md#creating-the-media-lxc-from-scratch). It isn't part of `site.yml`.
+
 ## Roles
 
 | Role | Stack | Notes |

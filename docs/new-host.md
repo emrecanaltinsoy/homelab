@@ -15,8 +15,10 @@ Use this when moving to a new network, a new Proxmox node, or a new machine. Eac
 | VM and container IDs, MACs | `infra/variables.tf` | servarr 104 (`BC:24:11:83:2B:A4`), media 100 (`BC:24:11:33:9C:59`) | A new MAC means a new DHCP reservation. |
 | Backup target | `infra/variables.tf`, `infra/backups.tf` | `/vault/backups`, guests 100, 101, 103, 104, 105 | Guest IDs are in `backups.tf`. |
 | Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node (see [Proxmox](infra.md#the-api-token)). |
-| Ubuntu cloud image | `infra/test-vm.tf` | Ubuntu 24.04 cloud image URL | Used to build new VMs. |
+| Ubuntu cloud image | `infra/test-vm.tf` | Ubuntu 24.04 cloud image URL | Used to build servarr. |
+| Media LXC template | `infra/media-template.tf` | Debian 12 template, `debian-12-standard_12.12-1` | Used to build the media LXC. Check the version on `download.proxmox.com` before changing it. |
 | Backup pull script | `scripts/pull-backups.sh` | `root@192.168.1.114`, `/vault/backups/dump/` | Override with `PVE_HOST`, `REMOTE_DIR`, `DEST`. |
+| Tofu state backup | `scripts/backup-tofu-state.sh` | `~/Backups/homelab-tofu` | Override with `DEST`. Run after every apply. |
 | Password script | `scripts/set-qbittorrent-password.py` | `emrecan@192.168.1.130` | Override with `SERVARR`. |
 | iGPU | VM 104 (manual) | `0000:00:02` | Add as `root@pam`; the API token can't set it. |
 | Jellyfin public URL | `media/jellyfin/.env.sops` | `http://10.0.0.121` | Set to the address clients use. |
