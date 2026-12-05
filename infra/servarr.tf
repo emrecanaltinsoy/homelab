@@ -60,6 +60,7 @@ resource "proxmox_virtual_environment_vm" "servarr" {
   initialization {
     user_account {
       username = var.admin_user
+      password = var.admin_password
       keys     = [trimspace(file(pathexpand(var.ssh_pubkey_path)))]
     }
     ip_config {

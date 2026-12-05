@@ -90,3 +90,10 @@ variable "ssh_pubkey_path" {
   type        = string
   default     = "~/.ssh/id_ed25519.pub"
 }
+
+variable "admin_password" {
+  description = "Password for admin_user on new VMs (needed for sudo, used by the bootstrap role with -K). Set through TF_VAR_admin_password from infra/.env.sops."
+  type        = string
+  default     = null
+  sensitive   = true
+}

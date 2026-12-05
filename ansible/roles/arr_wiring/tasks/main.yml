@@ -18,8 +18,6 @@
   ansible.builtin.set_fact:
     apps_qbit_user: "{{ (apps_env.stdout | regex_findall('(?m)^QBITTORRENT_USERNAME=(.*)$')) | first }}"
     apps_qbit_password: "{{ (apps_env.stdout | regex_findall('(?m)^QBITTORRENT_PASSWORD=(.*)$')) | first }}"
-    apps_nzbget_user: "{{ (apps_env.stdout | regex_findall('(?m)^NZBGET_USERNAME=(.*)$')) | first }}"
-    apps_nzbget_password: "{{ (apps_env.stdout | regex_findall('(?m)^NZBGET_PASSWORD=(.*)$')) | first }}"
   no_log: true
 
 - name: Read API keys from each app's config.xml
@@ -66,7 +64,7 @@
     loop_var: app
     label: "{{ app.name }}"
 
-- name: Prowlarr download clients (qBittorrent and NZBGet)
+- name: Prowlarr download client (qBittorrent)
   ansible.builtin.include_tasks: prowlarr_clients.yml
 
 - name: Prowlarr applications (Sonarr, Radarr, Lidarr)

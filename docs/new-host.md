@@ -39,12 +39,28 @@ After changing values, check with `ansible-playbook ... --check --diff -K` and `
 
 ## Rebuild test
 
-Before trusting the from-scratch path, run it once on a test machine, and record the result here:
+Run on the test VM (`servarr-rebuild`, VM 204) with the same spec and MAC as servarr. Result of the first run:
 
-- [ ] Create the VM from the cloud image (`tofu apply`, the create path)
-- [ ] Bootstrap (`bootstrap` role) completes and the CIFS mount works
-- [ ] Stacks start (`pulse`, `hermes`, `arr`, `plex`, `jellyfin`)
-- [ ] Arr `config.xml` and Bazarr `config.yaml` are seeded, and the apps start with those keys (the minimal-file behavior is still unverified)
-- [ ] qBittorrent password is set, and `scripts/set-qbittorrent-password.py` works
-- [ ] Wiring adds the root folders, clients, and Prowlarr links (`-e wire_apps=true`)
-- [ ] Manual steps done
+- [x] Create the VM from the cloud image (`tofu apply` in a scratch state, VM 204)
+- [x] Bootstrap: packages, Docker, `/docker`, `/data` mount point, `/data` automount, the CIFS mount
+- [x] Stacks start: pulse, hermes (dashboard), arr, plex, jellyfin, samba is on the media LXC (unchanged)
+- [x] Arr `config.xml` seeded: Sonarr, Radarr, Lidarr, and Prowlarr return 200 with the seeded keys
+- [ ] Bazarr `config.yaml` seeded and checked (not verified yet)
+- [x] qBittorrent password set with `scripts/set-qbittorrent-password.py` (temporary password path)
+- [x] Wiring: root folders, qBittorrent clients, Prowlarr links (`-e wire_apps=true`)
+- [ ] Hermes Copilot login (manual)
+- [ ] Plex claim and libraries (manual; needs the iGPU passthrough, which was added by hand)
+- [ ] Jellyfin admin and libraries (API setup not written yet)
+- [ ] Seerr setup (API setup not written yet; a config folder owned by root had to be fixed)
+
+Fixes found by the test, all in the repo now:
+
+- `/docker` is created by the bootstrap, owned by the admin user
+- `/data` mount point is created before its fstab entry, and the automount is started explicitly
+- The CIFS `utf8` charset comes from `linux-modules-extra` for the running kernel. It's installed by the bootstrap, but a kernel upgrade needs it reinstalled
+- The bootstrap reconnects after the docker group change, so the session can use Docker
+- Containers that bind `/data` started before the mount was ready and kept a stale view. Restart them after the mount is active
+- Plex and Jellyfin check for `/dev/dri` before starting, so a missing iGPU gives a clear error
+- Seerr's config folder and the other app folders are created with the admin user as owner
+- Lidarr's root folder needs a name and the Standard profile IDs
+- NZBGet was removed from the stack (not used)

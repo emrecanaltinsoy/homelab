@@ -34,7 +34,7 @@ Before writing files, each role backs up the existing `compose.yml` and `.env` o
 The arr stack runs without Gluetun by default. To use the VPN:
 
 1. Fill in the VPN values in `media/arr/.env.sops` (WireGuard keys, `VPN_SERVICE_PROVIDER`, `FIREWALL_VPN_INPUT_PORTS`).
-2. Run the playbook with `-e vpn_enabled=true`. This adds `compose.gluetun.yml`, and the wiring uses `gluetun` as the host name for qBittorrent, NZBGet, and Prowlarr.
+2. Run the playbook with `-e vpn_enabled=true`. This adds `compose.gluetun.yml`, and the wiring uses `gluetun` as the host name for qBittorrent and Prowlarr.
 
 The role default is in `ansible/roles/arr/vars/main.yml`.
 

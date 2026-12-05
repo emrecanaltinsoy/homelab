@@ -9,7 +9,6 @@ Apps that have their own login get their values from `ansible/secrets/apps.env.s
 | Variables | App | Used by |
 |-----------|-----|---------|
 | `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD` | qBittorrent | arr download clients, wiring |
-| `NZBGET_USERNAME`, `NZBGET_PASSWORD` | NZBGet | Prowlarr download client |
 | `JELLYFIN_ADMIN_USERNAME`, `JELLYFIN_ADMIN_PASSWORD` | Jellyfin | first admin (planned) |
 | `SEERR_ADMIN_EMAIL`, `SEERR_ADMIN_PASSWORD` | Seerr | first admin (planned) |
 
@@ -30,12 +29,12 @@ ansible-playbook -i ansible/inventory.yml ansible/site.yml -e wire_apps=true
 It adds:
 
 - **Root folders:** `/data/shows` (Sonarr), `/data/movies` (Radarr), `/data/music` (Lidarr).
-- **Download clients:** qBittorrent in Sonarr, Radarr, Lidarr, and Prowlarr; NZBGet in Prowlarr.
+- **Download clients:** qBittorrent in Sonarr, Radarr, Lidarr, and Prowlarr. NZBGet has been removed (qBittorrent is the only download client).
 - **Prowlarr links:** Sonarr, Radarr, and Lidarr as applications, with full sync.
 
 Each step checks first and only adds what's missing. API keys are read from each app's `config.xml` on the host, so the wiring works on live and rebuilt installs.
 
-Host names: the containers reach each other by container name (`qbittorrent`, `nzbget`, `prowlarr`, `sonarr`, and so on) on `servarrnetwork`. With `-e vpn_enabled=true`, qBittorrent, NZBGet, and Prowlarr run inside Gluetun, so their host name is `gluetun`.
+Host names: the containers reach each other by container name (`qbittorrent`, `prowlarr`, `sonarr`, and so on) on `servarrnetwork`. With `-e vpn_enabled=true`, qBittorrent and Prowlarr run inside Gluetun, so their host name is `gluetun`.
 
 ## Changing the qBittorrent password
 
@@ -52,7 +51,6 @@ The script asks for the new password twice. Then it:
 
 It stops before changing anything if the login fails. Run it on a rebuild before the wiring, because Sonarr and Radarr test the client when it's added.
 
-NZBGet's password isn't covered by the script yet.
 
 ## Rebuild order
 
@@ -71,5 +69,4 @@ These can't be automated yet, or need a person to sign in.
 - **Hermes:** Copilot login: `docker exec -it hermes hermes model`, then the device-code prompt. See [Deploy](deploy.md#hermes-auth).
 - **Jellyfin:** the admin account (from sops) and libraries, through the startup wizard, until its API setup is written.
 - **Seerr:** the setup wizard, until its API setup is written.
-- **NZBGet:** check the login from sops works, and change it in NZBGet's settings if you need to. The script doesn't cover it.
 - **Backups:** copy the archives off the host with `scripts/pull-backups.sh` (see [Backup and recovery](backup-recovery.md#copy-archives-off-the-host)).

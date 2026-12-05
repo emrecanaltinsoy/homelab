@@ -21,6 +21,13 @@
     update_cache: true
     cache_valid_time: 3600
 
+- name: Ensure /docker exists and belongs to the admin user (stack directories live here)
+  ansible.builtin.file:
+    path: /docker
+    state: directory
+    owner: "{{ bootstrap_user }}"
+    group: "{{ bootstrap_user }}"
+
 - name: Check whether Docker is installed
   ansible.builtin.stat:
     path: /usr/bin/docker
@@ -70,6 +77,16 @@
       - render
     append: true
 
+- name: Reconnect so the new docker and render groups apply to this session
+  ansible.builtin.meta: reset_connection
+
+- name: Reload systemd and start the /data automount (fstab entries are only started at boot)
+  ansible.builtin.systemd:
+    name: "{{ smb_mountpoint | trim('/') | replace('/', '-') }}.automount"
+    daemon_reload: true
+    enabled: true
+    state: started
+
 - name: Ensure SSH key for {{ bootstrap_user }} is authorized
   ansible.posix.authorized_key:
     user: "{{ bootstrap_user }}"
@@ -101,6 +118,23 @@
     group: "{{ bootstrap_user }}"
     mode: "0600"
   no_log: true
+
+- name: Install extra kernel modules (nls_utf8 for the CIFS mount, missing on cloud kernels)
+  ansible.builtin.apt:
+    name: "linux-modules-extra-{{ ansible_kernel }}"
+    state: present
+
+- name: Load the utf8 charset module used by the CIFS mount (kernel may not load it by default)
+  community.general.modprobe:
+    name: nls_utf8
+    state: present
+    persistent: present
+
+- name: Ensure the /data mount point exists (automount needs it)
+  ansible.builtin.file:
+    path: "{{ smb_mountpoint }}"
+    state: directory
+    mode: "0755"
 
 - name: Ensure /data CIFS entry in fstab (automount, not mounted here)
   ansible.posix.mount:

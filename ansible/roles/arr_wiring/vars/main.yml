@@ -2,7 +2,6 @@
 arr_root: /docker/homelab/media/arr
 # Set with -e vpn_enabled=true when running the stack with Gluetun.
 vpn_enabled: false
-# Container that answers for qBittorrent, NZBGet, and Prowlarr (Gluetun when VPN is on).
+# Container that answers for qBittorrent and Prowlarr (Gluetun when VPN is on).
 downloader_host: "{{ 'gluetun' if vpn_enabled | bool else 'qbittorrent' }}"
-nzbget_host: "{{ 'gluetun' if vpn_enabled | bool else 'nzbget' }}"
 prowlarr_host: "{{ 'gluetun' if vpn_enabled | bool else 'prowlarr' }}"

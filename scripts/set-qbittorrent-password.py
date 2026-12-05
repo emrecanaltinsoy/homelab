@@ -16,6 +16,7 @@ Usage (new password is read from the terminal, never from the command line):
 Needs: sops (with ~/.config/sops/age/keys.txt), ssh access to servarr, and
 python3 on servarr (installed by the bootstrap role).
 """
+import base64
 import getpass
 import json
 import os
@@ -32,7 +33,7 @@ AGE_KEY = os.environ.get("SOPS_AGE_KEY_FILE", str(Path.home() / ".config/sops/ag
 
 # Runs on servarr. Reads its input JSON from stdin.
 REMOTE = r'''
-import http.cookiejar, json, re, subprocess, sys, urllib.parse, urllib.request
+import http.cookiejar, json, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 inp = json.load(sys.stdin)
 QB = "http://127.0.0.1:8080"
 ARR = {"sonarr": (8989, "v3"), "radarr": (7878, "v3"), "lidarr": (8686, "v1"), "prowlarr": (9696, "v1")}
@@ -42,11 +43,17 @@ def key(app):
     return re.search(r"<ApiKey>([^<]+)</ApiKey>", xml).group(1)
 
 def qb_login(user, pw):
+    """Returns an opener with the session cookie, or None if the login is rejected."""
     jar = http.cookiejar.CookieJar()
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     data = urllib.parse.urlencode({"username": user, "password": pw}).encode()
-    body = op.open(QB + "/api/v2/auth/login", data=data, timeout=15).read().decode()
-    return (op if body.strip() == "Ok." else None)
+    try:
+        resp = op.open(QB + "/api/v2/auth/login", data=data, timeout=15)
+    except urllib.error.HTTPError:
+        return None  # 401 for a wrong password
+    body = resp.read().decode().strip()
+    ok = resp.status in (200, 204) and body != "Fails." and len(jar) > 0
+    return op if ok else None
 
 def temp_password():
     logs = subprocess.run(["docker", "logs", "qbittorrent"], capture_output=True, text=True).stdout
@@ -129,7 +136,10 @@ def main() -> int:
 
     payload = json.dumps({"user": current["QBITTORRENT_USERNAME"],
                           "old": current["QBITTORRENT_PASSWORD"], "new": new})
-    proc = subprocess.run(["ssh", SERVARR, "python3", "-c", REMOTE],
+    # The remote code travels as base64 in the command line; the password only goes over stdin.
+    code_b64 = base64.b64encode(REMOTE.encode()).decode()
+    remote_cmd = f'python3 -c "$(echo {code_b64} | base64 -d)"'
+    proc = subprocess.run(["ssh", SERVARR, remote_cmd],
                           input=payload, capture_output=True, text=True)
     try:
         result = json.loads(proc.stdout.strip().splitlines()[-1])

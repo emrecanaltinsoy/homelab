@@ -19,6 +19,14 @@
     state: directory
     mode: "0775"
 
+- name: Ensure app data folders exist and belong to the admin user (Docker would create them as root)
+  ansible.builtin.file:
+    path: "{{ arr_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+  loop: [bazarr, gluetun, jellyseerr, lidarr, prowlarr, qbittorrent, radarr, sonarr]
+
 - name: Sync arr compose files from repo
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../media/arr/{{ item }}"

@@ -34,7 +34,6 @@ services:
       - ${FIREWALL_VPN_INPUT_PORTS}:${FIREWALL_VPN_INPUT_PORTS} # airvpn forwarded port, pulled from .env
       - 8080:8080 # qbittorrent web interface
       - 6881:6881 # qbittorrent torrent port
-      - 6789:6789 # nzbget
       - 9696:9696 # prowlarr
     volumes:
       - ./gluetun:/gluetun
@@ -89,26 +88,6 @@ services:
     restart: always
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-
-  # Nzbget #
-  # Nzbget is a Usenet downloader that is lightweight and efficient.
-  nzbget:
-    image: lscr.io/linuxserver/nzbget:latest
-    container_name: nzbget
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
-    volumes:
-      - /etc/localtime:/etc/localtime:ro
-      - ./nzbget:/config
-      - /data:/data
-    depends_on:
-      gluetun:
-        condition: service_healthy
-        restart: true
-    restart: unless-stopped
-    network_mode: service:gluetun
 
   # Prowlarr #
   # Prowlarr is an indexer manager/proxy for all your *arr applications.

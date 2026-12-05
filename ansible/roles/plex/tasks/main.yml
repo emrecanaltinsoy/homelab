@@ -46,6 +46,13 @@
   no_log: true
   notify: Redeploy plex
 
+- name: Check the iGPU device is present (passthrough is a manual step, see docs/apps.md)
+  ansible.builtin.stat:
+    path: /dev/dri
+  register: dri_dev
+  failed_when: not dri_dev.stat.exists
+  changed_when: false
+
 - name: Bring up plex stack
   community.docker.docker_compose_v2:
     project_src: "{{ plex_dir }}"
