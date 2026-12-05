@@ -27,3 +27,19 @@ import {
   to = proxmox_backup_job.nightly
   id = "backup-51df4dcc-9a3c-4c82-8c3e-88d7e0859124"
 }
+
+# Community-script guests (see guests.tf).
+import {
+  to = proxmox_virtual_environment_container.network
+  id = "${var.pve_node}/101"
+}
+
+import {
+  to = proxmox_virtual_environment_container.gitea
+  id = "${var.pve_node}/103"
+}
+
+import {
+  to = proxmox_virtual_environment_vm.homeassistant
+  id = "${var.pve_node}/105"
+}

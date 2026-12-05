@@ -6,6 +6,7 @@ Back to [README](../README.md). Previous: [Deploy](deploy.md). Next: [Backup and
 
 - `servarr` (VM 104), imported from the existing VM. It can also be created from the cloud image if it's missing (see below).
 - `media` (LXC 100), imported from the existing container. It can also be created from the Debian 12 template if it's missing (see below).
+- `network` (LXC 101), `gitea` (LXC 103), and `homeassistant` (VM 105), imported as-is. Raw LXC config and USB passthrough aren't managed (see `infra/guests.tf`).
 - The `vault-backups` and `local` storage definitions.
 - The nightly backup job (see [Backup and recovery](backup-recovery.md)).
 
@@ -27,10 +28,12 @@ A clean plan (`No changes`) means the config matches the live guests.
 
 ## The API token
 
-The token belongs to `tofu@pve` with the token ID `iac`, and it has privilege separation turned off. The roles on `/` are:
+The token is `tofu@pve!iac`, with privilege separation on. Its own ACL is the `TofuHomelab` role on `/`, and effective permissions are the token's ACL intersected with the user's. The role has only what Tofu uses:
 
-- `PVEVMAdmin`, `PVEDatastoreAdmin`, `PVESDNUser`: create and manage VMs and storage.
-- `BackupAdmin` (custom, `Sys.Modify` and `Sys.Audit`): create and read the backup job.
+- VMs and containers: `VM.Allocate`, `VM.Audit`, `VM.Clone`, `VM.Config.*` (CDROM, CPU, Cloudinit, Disk, HWType, Memory, Network, Options), `VM.Monitor`, `VM.PowerMgmt`.
+- Storage: `Datastore.Allocate`, `Datastore.AllocateSpace`, `Datastore.AllocateTemplate`, `Datastore.Audit`.
+- Network: `SDN.Use`, `SDN.Audit`.
+- Host: `Sys.Audit`, `Sys.Modify` (backup job and storage definitions).
 
 To create it on a new node, run on the PVE shell:
 
@@ -39,12 +42,16 @@ pveum user add tofu@pve --comment "OpenTofu IaC"
 pveum aclmod / -user tofu@pve -role PVEVMAdmin
 pveum aclmod / -user tofu@pve -role PVEDatastoreAdmin
 pveum aclmod / -user tofu@pve -role PVESDNUser
-pveum role add BackupAdmin -privs "Sys.Modify Sys.Audit"
-pveum aclmod / -user tofu@pve -role BackupAdmin
-pveum user token add tofu@pve iac --privsep 0 --comment "homelab"
+pveum role add TofuHomelab -privs "VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Monitor VM.PowerMgmt Datastore.Allocate Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit SDN.Use SDN.Audit Sys.Audit Sys.Modify"
+pveum aclmod / -token "tofu@pve!iac" -role TofuHomelab
+pveum user token add tofu@pve iac --privsep 1 --comment "homelab"
 ```
 
-The last command prints the secret once. Store it in `infra/.env.sops` as `PROXMOX_VE_API_TOKEN=tofu@pve!iac=<secret>` and set `PROXMOX_VE_ENDPOINT`. Narrow the roles later if you want a smaller token.
+Add the token's ACL before turning privilege separation on, or the token has no permissions. The user-level roles above are a fallback. The token's own ACL is what limits Tofu.
+
+The last command prints the secret once. Store it in `infra/.env.sops` as `PROXMOX_VE_API_TOKEN=tofu@pve!iac=<secret>` and set `PROXMOX_VE_ENDPOINT`.
+
+To check the token's effective permissions: `pvesh get /access/permissions --userid 'tofu@pve!iac'`. To roll back to the full user permissions: `pveum user token modify tofu@pve iac --privsep 0`.
 
 Only root can set PCI passthrough (`hostpci`), so the token can't manage it. See [Apps](apps.md#manual-steps).
 
