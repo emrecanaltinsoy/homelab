@@ -28,6 +28,7 @@ A fresh media LXC needs a one-time bootstrap first (creates the admin user). Run
 | `plex` | `media/plex/compose.yml` | Tautulli stays off (see below) |
 | `jellyfin` | `media/jellyfin/compose.yml` | |
 | `samba` | media LXC (100), not a compose stack | Serves `/data` only. Password from `ansible/secrets/smb.env.sops` |
+| `container_bootstrap` | fresh media LXC (100) only | Creates the admin user. Run once with `ansible/media-bootstrap.yml`, not part of `site.yml`. See [Proxmox](infra.md#creating-the-media-lxc-from-scratch) |
 
 Before writing files, each role backs up the existing `compose.yml` and `.env` on the host as `*~` files.
 

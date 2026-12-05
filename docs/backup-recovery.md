@@ -35,11 +35,14 @@ scripts/pull-backups.sh   # copies to ~/homelab-backups/vzdump, skips files alre
 
 ## Manual VM backup
 
-On the PVE shell:
+On the PVE shell, one guest at a time. The nightly storage is `vault-backups`:
 
 ```bash
-vzdump 104 --mode snapshot --storage <storage> --compress zstd
+vzdump 104 --storage vault-backups --mode snapshot --compress zstd   # VM 104 (servarr)
+vzdump 100 --storage vault-backups --mode snapshot --compress zstd   # LXC 100 (media); /data is excluded
 ```
+
+Manual backups count toward the keep-last-3 retention of the nightly job, so they can push out an older nightly one.
 
 ## Restore the VM from backup
 

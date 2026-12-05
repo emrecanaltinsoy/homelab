@@ -12,9 +12,10 @@ Use this when moving to a new network, a new Proxmox node, or a new machine. Eac
 | Samba share and mount | `ansible/group_vars/all.yml` | share `data`, mount `/data` | UID/GID 1000 must match the owner of the share. |
 | Samba password | `ansible/secrets/smb.env.sops` | sops | |
 | Proxmox node, bridge, storages | `infra/variables.tf` | node `pve`, bridge `vmbr0`, `local-lvm`, `vault`, `vault-backups` | Defaults match this host. |
-| VM and container IDs, MACs | `infra/variables.tf` | servarr 104 (`BC:24:11:83:2B:A4`), media 100 (`BC:24:11:33:9C:59`) | A new MAC means a new DHCP reservation. |
+| VM and container IDs, MACs | `infra/variables.tf`, `infra/guests.tf` | servarr 104 (`BC:24:11:83:2B:A4`), media 100 (`BC:24:11:33:9C:59`), network 101 (`BC:24:11:75:99:D3`), gitea 103 (`BC:24:11:E9:BD:42`), homeassistant 105 (`02:29:AE:FD:AB:22`) | A new MAC means a new DHCP reservation. Guests 101, 103, 105 are in `infra/guests.tf`. |
+| Media LXC `/data` volume | `infra/variables.tf` (`media_volume`) | `vault:subvol-100-disk-0` | On a fresh host, `tofu apply -var 'media_volume=vault'` creates a new 700G subvolume. See [Proxmox](infra.md#creating-the-media-lxc-from-scratch). |
 | Backup target | `infra/variables.tf`, `infra/backups.tf` | `/vault/backups`, guests 100, 101, 103, 104, 105 | Guest IDs are in `backups.tf`. |
-| Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node (see [Proxmox](infra.md#the-api-token)). |
+| Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node with the `TofuHomelab` role (see [Proxmox](infra.md#the-api-token)). |
 | Ubuntu cloud image | `infra/test-vm.tf` | Ubuntu 24.04 cloud image URL | Used to build servarr. |
 | Media LXC template | `infra/media-template.tf` | Debian 12 template, `debian-12-standard_12.12-1` | Used to build the media LXC. Check the version on `download.proxmox.com` before changing it. |
 | Backup pull script | `scripts/pull-backups.sh` | `root@192.168.1.114`, `/vault/backups/dump/` | Override with `PVE_HOST`, `REMOTE_DIR`, `DEST`. |

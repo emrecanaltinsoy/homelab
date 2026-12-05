@@ -6,7 +6,7 @@ Back to [README](../README.md). Previous: [Deploy](deploy.md). Next: [Backup and
 
 - `servarr` (VM 104), imported from the existing VM. It can also be created from the cloud image if it's missing (see below).
 - `media` (LXC 100), imported from the existing container. It can also be created from the Debian 12 template if it's missing (see below).
-- `network` (LXC 101), `gitea` (LXC 103), and `homeassistant` (VM 105), imported as-is. Raw LXC config and USB passthrough aren't managed (see `infra/guests.tf`).
+- `network` (LXC 101), `gitea` (LXC 103), and `homeassistant` (VM 105), imported as-is. Raw LXC config and USB passthrough aren't managed (see `infra/guests.tf` and [Apps](apps.md#manual-steps)).
 - The `vault-backups` and `local` storage definitions.
 - The nightly backup job (see [Backup and recovery](backup-recovery.md)).
 
