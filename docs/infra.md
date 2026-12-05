@@ -1,0 +1,65 @@
+# Proxmox (OpenTofu)
+
+Back to [README](../README.md). Previous: [Deploy](deploy.md). Next: [Backup and recovery](backup-recovery.md).
+
+`infra/` manages Proxmox guests with OpenTofu and the `bpg/proxmox` provider. It manages:
+
+- `servarr` (VM 104), imported from the existing VM. It can also be created from the cloud image if it's missing (see below).
+- `media` (LXC 100), imported from the existing container.
+- The `vault-backups` and `local` storage definitions.
+- The nightly backup job (see [Backup and recovery](backup-recovery.md)).
+
+Host-specific values (node name, storages, VM IDs, MAC addresses) are in `infra/variables.tf`. See [New host](new-host.md).
+
+## Running it
+
+The API token is in `infra/.env.sops`. Load it into the shell, then run the usual commands:
+
+```bash
+export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+set -a; source <(sops --decrypt --input-type dotenv --output-type dotenv infra/.env.sops); set +a
+tofu -chdir=infra plan
+```
+
+`sops exec-env` doesn't work with `.env.sops` files, because it parses the file as JSON, so use the `source` form above.
+
+A clean plan (`No changes`) means the config matches the live guests.
+
+## The API token
+
+The token belongs to `tofu@pve` with the token ID `iac`, and it has privilege separation turned off. The roles on `/` are:
+
+- `PVEVMAdmin`, `PVEDatastoreAdmin`, `PVESDNUser`: create and manage VMs and storage.
+- `BackupAdmin` (custom, `Sys.Modify` and `Sys.Audit`): create and read the backup job.
+
+To create it on a new node, run on the PVE shell:
+
+```bash
+pveum user add tofu@pve --comment "OpenTofu IaC"
+pveum aclmod / -user tofu@pve -role PVEVMAdmin
+pveum aclmod / -user tofu@pve -role PVEDatastoreAdmin
+pveum aclmod / -user tofu@pve -role PVESDNUser
+pveum role add BackupAdmin -privs "Sys.Modify Sys.Audit"
+pveum aclmod / -user tofu@pve -role BackupAdmin
+pveum user token add tofu@pve iac --privsep 0 --comment "homelab"
+```
+
+The last command prints the secret once. Store it in `infra/.env.sops` as `PROXMOX_VE_API_TOKEN=tofu@pve!iac=<secret>` and set `PROXMOX_VE_ENDPOINT`. Narrow the roles later if you want a smaller token.
+
+Only root can set PCI passthrough (`hostpci`), so the token can't manage it. See [Apps](apps.md#manual-steps).
+
+## State
+
+State is local in `infra/terraform.tfstate` and is gitignored. Back it up, because it's the only record of what's managed. Copy it outside the repo after every apply.
+
+Guard rails: `servarr` and `media` have `prevent_destroy = true`. Removing that flag is a deliberate step for a rebuild.
+
+## Creating servarr from scratch
+
+If VM 104 is missing, `tofu apply` creates it from the cloud image, with the same spec as before (4 vCPU, 8 GB RAM, 50 GB disk), and cloud-init for the admin user and SSH key. Settings that matter only for creation (`import_from`, `initialization`) are ignored after import, so the live VM plans clean. This path is planned but not yet tested end to end; see the rebuild test in [Backup and recovery](backup-recovery.md#rebuild-from-scratch-no-backup).
+
+Passthrough isn't in the config, so creation doesn't need `root@pam`. Add it by hand afterwards (see [Apps](apps.md#manual-steps)).
+
+## Test VM
+
+`infra/test-vm.tf` defines the cloud image used above (kept on `local`). The test VM from the create-path check (VM 210) was destroyed.

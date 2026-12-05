@@ -1,0 +1,75 @@
+# Apps
+
+Back to [README](../README.md). Previous: [Backup and recovery](backup-recovery.md). Next: [New host](new-host.md).
+
+## App logins
+
+Apps that have their own login get their values from `ansible/secrets/apps.env.sops`. These are used for the first setup. You can change them later with the scripts below or in the app's UI.
+
+| Variables | App | Used by |
+|-----------|-----|---------|
+| `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD` | qBittorrent | arr download clients, wiring |
+| `NZBGET_USERNAME`, `NZBGET_PASSWORD` | NZBGet | Prowlarr download client |
+| `JELLYFIN_ADMIN_USERNAME`, `JELLYFIN_ADMIN_PASSWORD` | Jellyfin | first admin (planned) |
+| `SEERR_ADMIN_EMAIL`, `SEERR_ADMIN_PASSWORD` | Seerr | first admin (planned) |
+
+The arr API keys (`SONARR_API_KEY` and so on) are in `ansible/secrets/arr.env.sops`. On a fresh install, the arr apps are seeded with them. Existing apps keep their own keys, which the wiring reads from each app's `config.xml`.
+
+## Arr API keys
+
+On a fresh install, the `arr_keys` role writes each app's `config.xml` (and Bazarr's `config.yaml`) with its key from sops, before the app starts. Existing configs are not touched. The keys can be rotated by editing `arr.env.sops`, but only fresh installs pick them up. For a live app, change the key in its UI (Settings → General → Security) and update the sops value to match.
+
+## API wiring (`arr_wiring`)
+
+The wiring connects the apps through their APIs. It's off by default, so the live servarr isn't changed. Run it on a rebuild with:
+
+```bash
+ansible-playbook -i ansible/inventory.yml ansible/site.yml -e wire_apps=true
+```
+
+It adds:
+
+- **Root folders:** `/data/shows` (Sonarr), `/data/movies` (Radarr), `/data/music` (Lidarr).
+- **Download clients:** qBittorrent in Sonarr, Radarr, Lidarr, and Prowlarr; NZBGet in Prowlarr.
+- **Prowlarr links:** Sonarr, Radarr, and Lidarr as applications, with full sync.
+
+Each step checks first and only adds what's missing. API keys are read from each app's `config.xml` on the host, so the wiring works on live and rebuilt installs.
+
+Host names: the containers reach each other by container name (`qbittorrent`, `nzbget`, `prowlarr`, `sonarr`, and so on) on `servarrnetwork`. With `-e vpn_enabled=true`, qBittorrent, NZBGet, and Prowlarr run inside Gluetun, so their host name is `gluetun`.
+
+## Changing the qBittorrent password
+
+```bash
+scripts/set-qbittorrent-password.py
+```
+
+The script asks for the new password twice. Then it:
+
+1. Logs in to qBittorrent with the current password from sops. On a fresh install, it uses the temporary password from qBittorrent's logs.
+2. Sets the new password in qBittorrent.
+3. Updates the qBittorrent client in Sonarr, Radarr, Lidarr, and Prowlarr.
+4. Re-encrypts the new value into `apps.env.sops`.
+
+It stops before changing anything if the login fails. Run it on a rebuild before the wiring, because Sonarr and Radarr test the client when it's added.
+
+NZBGet's password isn't covered by the script yet.
+
+## Rebuild order
+
+1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory.yml ansible/site.yml -K`.
+2. Set the qBittorrent password with `scripts/set-qbittorrent-password.py`.
+3. Wire the apps: `ansible-playbook -i ansible/inventory.yml ansible/site.yml -e wire_apps=true`.
+4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun.
+5. Do the manual steps below.
+
+## Manual steps
+
+These can't be automated yet, or need a person to sign in.
+
+- **iGPU passthrough** (Plex and Jellyfin hardware transcoding): add `hostpci0 = 0000:00:02` to VM 104 as `root@pam` in the Proxmox UI. The API token can't set it. Then restart the VM.
+- **Plex:** sign in and claim the server through plex.tv. Libraries point at `/data/movies`, `/data/shows`, and `/data/music`.
+- **Hermes:** Copilot login: `docker exec -it hermes hermes model`, then the device-code prompt. See [Deploy](deploy.md#hermes-auth).
+- **Jellyfin:** the admin account (from sops) and libraries, through the startup wizard, until its API setup is written.
+- **Seerr:** the setup wizard, until its API setup is written.
+- **NZBGet:** check the login from sops works, and change it in NZBGet's settings if you need to. The script doesn't cover it.
+- **Backups:** copy the archives off the host with `scripts/pull-backups.sh` (see [Backup and recovery](backup-recovery.md#copy-archives-off-the-host)).

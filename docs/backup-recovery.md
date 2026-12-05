@@ -1,0 +1,68 @@
+# Backup and recovery
+
+Back to [README](../README.md). Previous: [Proxmox (OpenTofu)](infra.md). Next: [Apps](apps.md).
+
+The VM disk holds everything that isn't in git: app databases, logs, Pulse's encryption key, Hermes sessions, and the arr and media-server configs. Git holds only compose files, env files (encrypted), Ansible, and Tofu.
+
+## What to back up
+
+| What | Where it lives | How |
+|------|----------------|-----|
+| servarr VM (104) and other guests | `vault-backups` (nightly) | `vzdump` (full image, includes all data) |
+| Pulse data | `/docker/homelab/pulse/pulse-data` | included in the VM backup; also archive it |
+| Hermes data | `~/.hermes` (uid 10000) | included in the VM backup; also archive with sudo |
+| Arr, Plex, Jellyfin configs | `/docker/homelab/media/arr`, `/docker/plex`, `/docker/jellyfin` | included in the VM backup |
+| Tofu state | `infra/terraform.tfstate` (local, gitignored) | copy outside the repo after every apply |
+| age private key | `~/.config/sops/age/keys.txt` | password manager (never in git) |
+
+## Nightly backup
+
+The nightly backup is managed by OpenTofu (`infra/backups.tf`): daily at 03:00 for guests 100 (media), 101 (network), 103 (gitea), 104 (servarr), and 105 (homeassistant). It writes snapshot-mode archives to the `vault-backups` storage (directory `/vault/backups` on the vault ZFS pool, defined in `infra/storage.tf`) and keeps the last 3 per guest.
+
+- **Compression:** zstd. The provider doesn't expose it, so it was set through the Proxmox API (`PUT /cluster/backup/<id>`). Check it after applies.
+- **Size:** uncompressed, one night is about 76 GB, which doesn't fit three nights in the 255 GB free. With zstd it should be much smaller. Check the first compressed run.
+- **`/data` excluded:** the 700 GB media share on LXC 100 has `backup = false` in `infra/media.tf`.
+
+The vault pool is on the same Proxmox host, so backups still don't protect against losing the host. Copy archives off the host (see below).
+
+## Copy archives off the host
+
+Run this from your machine. It needs SSH key access to `root@192.168.1.114`, set up once with `ssh-copy-id root@192.168.1.114`:
+
+```bash
+scripts/pull-backups.sh   # copies to ~/homelab-backups/vzdump, skips files already there
+```
+
+## Manual VM backup
+
+On the PVE shell:
+
+```bash
+vzdump 104 --mode snapshot --storage <storage> --compress zstd
+```
+
+## Restore the VM from backup
+
+The fastest recovery is restoring the full image. On the PVE shell, stop the VM first, then restore:
+
+```bash
+qmrestore /vault/backups/dump/vzdump-qemu-104-<timestamp>.vma.zst 104 --storage local-lvm --force
+```
+
+Note: restoring the archive also restores its PCI passthrough line, and that needs `root@pam`. The restore must run on the PVE shell as root, not through the API. Start the VM and check the stacks. Ansible is safe to re-run afterwards, because each role backs up the files it replaces.
+
+A test restore to a new VM ID (204) failed on the `hostpci0` line when it was run through the API. A second attempt from the shell was stopped before it finished, and VM 204 was purged. The restore test is still open.
+
+## Rebuild from scratch (no backup)
+
+This recreates the VM and the stacks, but not the app data. In order:
+
+1. **VM:** `tofu apply` creates VM 104 from the cloud image if it's missing (see [Proxmox (OpenTofu)](infra.md#creating-servarr-from-scratch)).
+2. **Passthrough:** add `hostpci0 = 0000:00:02` as `root@pam`.
+3. **Bootstrap and deploy:** `ansible-playbook -i ansible/inventory.yml ansible/site.yml -K`. This sets up the user, Docker, the CIFS mount, the stacks, and the arr API keys.
+4. **Wiring:** follow the rebuild order in [Apps](apps.md#rebuild-order).
+5. **Manual steps:** listed in [Apps](apps.md#manual-steps).
+
+The data isn't restored in this path. The media share (`/data`) is on the media LXC and survives. The app databases, Pulse's encryption key, Hermes sessions, and Plex and Jellyfin libraries are lost, which is why the nightly backup matters.
+
+The from-scratch path is not yet tested end to end. The rebuild test is in [New host](new-host.md#rebuild-test).
