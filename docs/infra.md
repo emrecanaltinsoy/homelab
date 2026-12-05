@@ -50,7 +50,7 @@ Only root can set PCI passthrough (`hostpci`), so the token can't manage it. See
 
 ## State
 
-State is local in `infra/terraform.tfstate` and is gitignored. Back it up, because it's the only record of what's managed. Copy it outside the repo after every apply.
+State is local in `infra/terraform.tfstate` and is gitignored. It's the only record of what's managed, so back it up after every apply with `scripts/backup-tofu-state.sh` (copies to `~/Backups/homelab-tofu`, outside the repo).
 
 Guard rails: `servarr` and `media` have `prevent_destroy = true`. Removing that flag is a deliberate step for a rebuild.
 
