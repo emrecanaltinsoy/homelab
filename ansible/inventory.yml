@@ -7,3 +7,6 @@ all:
     media:                       # LXC 100 (Samba share for /data)
       ansible_host: 192.168.1.129
       ansible_user: emrecan
+    network:                     # LXC 101 (Nginx Proxy Manager)
+      ansible_host: 192.168.1.116
+      ansible_user: emrecan

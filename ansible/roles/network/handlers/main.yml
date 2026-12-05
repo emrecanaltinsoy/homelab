@@ -1,0 +1,6 @@
+---
+- name: Redeploy network
+  community.docker.docker_compose_v2:
+    project_src: "{{ network_dir }}"
+    state: present
+    recreate: auto

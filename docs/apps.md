@@ -60,6 +60,41 @@ It stops before changing anything if the login fails. Run it on a rebuild before
 4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun.
 5. Do the manual steps below.
 
+## Network LXC (101)
+
+Nginx Proxy Manager runs here from `network/compose.yml`, deployed by the `network` role to `/docker/network`. Its data is in `/docker/network/data` and `/docker/network/letsencrypt`, and it's never overwritten by the role. Portainer is in the same compose file behind the `portainer` profile, so it's off by default.
+
+The LXC was created before Tofu's bootstrap, and root can't log in over SSH. So the admin user is created by hand once, from the PVE shell (`ssh root@192.168.1.114`):
+
+```bash
+pct exec 101 -- bash -c 'apt-get update -qq && apt-get install -y -qq sudo python3 ca-certificates && (id -u emrecan >/dev/null 2>&1 || useradd -m -u 1000 -U -s /bin/bash emrecan) && usermod -aG sudo,docker emrecan'
+cat ~/.ssh/id_ed25519.pub | ssh root@192.168.1.114 'pct exec 101 -- bash -c "install -d -m 700 -o 1000 -g 1000 /home/emrecan/.ssh && cat >> /home/emrecan/.ssh/authorized_keys && chown 1000:1000 /home/emrecan/.ssh/authorized_keys && chmod 600 /home/emrecan/.ssh/authorized_keys"'
+pct exec 101 -- passwd emrecan   # type the admin password (from sops), not the chat
+```
+
+Then check: `ssh emrecan@192.168.1.116 id`.
+
+**Cut-over from the old setup** (the NPM container is `proxy-nginx-proxy-manager-1`, managed from Portainer at `/data/compose/1`). Expect a short outage on ports 80, 81, and 443:
+
+```bash
+# 1. Stop the old stack so the database isn't copied while it's writing.
+ssh root@192.168.1.114 'pct exec 101 -- docker stop proxy-nginx-proxy-manager-1 portainer'
+# 2. Copy the data, keeping the originals in /data/compose/1 as a backup.
+ssh root@192.168.1.114 'pct exec 101 -- bash -c "mkdir -p /docker/network && cp -a /data/compose/1/data /data/compose/1/letsencrypt /docker/network/"'
+# 3. Deploy from the repo (in a real terminal, -K for sudo).
+ansible-playbook -i ansible/inventory.yml ansible/site.yml --limit network -K
+```
+
+Check the admin UI at `http://192.168.1.116:81`, that the proxy hosts and certificates are there, and that a public site still answers.
+
+**Rollback** (if the new stack misbehaves):
+
+```bash
+ssh root@192.168.1.114 'pct exec 101 -- bash -c "cd /docker/network && docker compose down && docker start proxy-nginx-proxy-manager-1"'
+```
+
+**After it works:** remove the old containers with `docker rm portainer proxy-nginx-proxy-manager-1` (the `portainer_data` volume stays). Keep `/data/compose/1` for a while as a backup.
+
 ## Tested versions
 
 Images use `latest`, so a fresh pull can move. These are the versions we've seen and tested:

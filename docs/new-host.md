@@ -33,7 +33,7 @@ After changing values, check with `ansible-playbook ... --check --diff -K` and `
 ## Order for a new host
 
 1. Set the Proxmox node values and create the API token ([Proxmox](infra.md)).
-2. Create the ZFS datasets and volumes on the host ([Proxmox host prerequisites](infra.md#proxmox-host-prerequisites)). Then create or import the VMs and containers with `tofu apply`. For a fresh media LXC, create the `/data` volume first and run `media-bootstrap.yml` ([Proxmox](infra.md#creating-the-media-lxc-from-scratch)).
+2. Create the ZFS datasets and volumes on the host ([Proxmox host prerequisites](infra.md#proxmox-host-prerequisites)). Then create or import the VMs and containers with `tofu apply`. For a fresh media LXC, create the `/data` volume first and run `lxc-bootstrap.yml` ([Proxmox](infra.md#creating-the-media-lxc-from-scratch)).
 3. Set the host IPs and the MAC reservations on the router.
 4. `ssh-copy-id` to each host.
 5. Bootstrap and deploy, then the qBittorrent password and the wiring ([Apps](apps.md#rebuild-order)).
@@ -73,7 +73,7 @@ Gotchas from the run:
 Media LXC create test (Dec 5), on a scratch container (150) with its own `/data` volume. The container and its volume were removed afterwards:
 
 - [x] Create from the Debian 12 template, with `/data` allocated by the `vault` storage ID
-- [x] `media-bootstrap.yml`: user `emrecan` (UID/GID 1000), sudo, SSH key; a second run changes nothing
+- [x] `lxc-bootstrap.yml`: user `emrecan` (UID/GID 1000), sudo, SSH key; a second run changes nothing
 - [x] `samba` role as root: `smbd` and `nmbd` active, `testparm` passes, login works, a wrong password is rejected, write access on `/data`; a second run changes nothing
 - [x] Fix found by the test: the new volume's top level was root-owned, so the share was read-only. The role now sets it to the admin user
 

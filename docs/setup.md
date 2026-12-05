@@ -44,7 +44,7 @@ On `servarr`:
 On the media LXC (100):
 
 - SSH key login for `emrecan`, and passwordless sudo is not required (the playbook asks with `-K`)
-- On a fresh container, `ansible/media-bootstrap.yml` creates `emrecan` (see [Proxmox](infra.md#creating-the-media-lxc-from-scratch))
+- On a fresh container, `ansible/lxc-bootstrap.yml` creates `emrecan` (see [Proxmox](infra.md#creating-the-media-lxc-from-scratch))
 
 ## Secrets
 

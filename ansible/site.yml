@@ -63,3 +63,9 @@
   become: true
   roles:
     - samba
+
+- name: Deploy Nginx Proxy Manager on the network LXC
+  hosts: network
+  become: true
+  roles:
+    - network

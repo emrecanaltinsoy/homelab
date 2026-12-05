@@ -92,11 +92,11 @@ Tested on Dec 5 with a second scratch container (150) with `/data` on `vault`: t
 Then run the one-time bootstrap, which creates the admin user, and the normal playbook:
 
 ```bash
-ansible-playbook -i ansible/inventory.yml ansible/media-bootstrap.yml -e ansible_user=root
+ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root
 ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
 ```
 
-`media-bootstrap.yml` connects as root, because the inventory's `ansible_user` overrides it otherwise. It creates `emrecan` (UID/GID 1000, sudo, SSH key) with the admin password from `infra/.env.sops`. It only sets the password when the user is created, so it never changes an existing user.
+`lxc-bootstrap.yml` connects as root, because the inventory's `ansible_user` overrides it otherwise. It creates `emrecan` (UID/GID 1000, sudo, SSH key) with the admin password from `infra/.env.sops`. It only sets the password when the user is created, so it never changes an existing user.
 
 ## Test VM
 

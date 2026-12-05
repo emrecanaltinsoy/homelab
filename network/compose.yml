@@ -1,0 +1,28 @@
+# Network LXC (101): Nginx Proxy Manager. Data lives next to this file, in ./data and ./letsencrypt.
+# Portainer is optional and off by default (profile "portainer").
+services:
+  nginx-proxy-manager:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: nginx-proxy-manager
+    restart: unless-stopped
+    ports:
+      - 80:80 # Public HTTP
+      - 443:443 # Public HTTPS
+      - 81:81 # Admin web UI
+    volumes:
+      - ./data:/data
+      - ./letsencrypt:/etc/letsencrypt
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    profiles: ["portainer"]
+    restart: unless-stopped
+    ports:
+      - 9443:9443 # Portainer web UI (HTTPS)
+    volumes:
+      - portainer_data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  portainer_data:

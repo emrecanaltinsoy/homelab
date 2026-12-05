@@ -1,0 +1,48 @@
+---
+# Nginx Proxy Manager on the network LXC (101). Same pattern as the other stacks: the
+# compose file comes from the repo, and the data folders next to it hold the state
+# (certificates, proxy hosts). The data is never overwritten. See docs/apps.md ("Network LXC").
+
+- name: Ensure {{ network_dir }} exists
+  ansible.builtin.file:
+    path: "{{ network_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Sync the compose file from the repo (backup old copy)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../network/compose.yml"
+    dest: "{{ network_dir }}/compose.yml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+    backup: true
+  notify: Redeploy network
+
+- name: Ensure the NPM data folders exist (not overwritten)
+  ansible.builtin.file:
+    path: "{{ network_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - data
+    - letsencrypt
+
+- name: Bring up the NPM stack (Portainer is a profile and stays off)
+  community.docker.docker_compose_v2:
+    project_src: "{{ network_dir }}"
+    state: present
+
+- name: Wait for the NPM admin UI to answer
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ network_ui_port }}/api/"
+    method: GET
+    status_code: 200
+  register: network_npm_api
+  until: network_npm_api.status == 200
+  retries: 30
+  delay: 5
+  check_mode: false
+  changed_when: false

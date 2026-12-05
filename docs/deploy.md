@@ -13,7 +13,7 @@ ansible-playbook -i ansible/inventory.yml ansible/site.yml -K                  #
 
 Plays run in this order: `bootstrap` (servarr), `pulse`, `hermes`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, `media_first_run` (fresh installs only), and `samba` (media LXC).
 
-A fresh media LXC needs a one-time bootstrap first (creates the admin user). Run `ansible/media-bootstrap.yml` as root before `site.yml`, see [Proxmox](infra.md#creating-the-media-lxc-from-scratch). It isn't part of `site.yml`.
+A fresh media LXC needs a one-time bootstrap first (creates the admin user). Run `ansible/lxc-bootstrap.yml` as root before `site.yml`, see [Proxmox](infra.md#creating-the-media-lxc-from-scratch). It isn't part of `site.yml`.
 
 ## Roles
 
@@ -29,7 +29,7 @@ A fresh media LXC needs a one-time bootstrap first (creates the admin user). Run
 | `jellyfin` | `media/jellyfin/compose.yml` | |
 | `samba` | media LXC (100), not a compose stack | Serves `/data` only. Sets the top level of `/data` to the admin user (not recursive). Password from `ansible/secrets/smb.env.sops` |
 | `media_first_run` | Jellyfin and Seerr APIs | Fresh installs only: Jellyfin wizard, admin, libraries (Movies, Shows, Music under `/data`), and Seerr's first admin and initialize. Each step checks first. Logins from `ansible/secrets/apps.env.sops` |
-| `container_bootstrap` | fresh media LXC (100) only | Creates the admin user. Run once with `ansible/media-bootstrap.yml`, not part of `site.yml`. See [Proxmox](infra.md#creating-the-media-lxc-from-scratch) |
+| `container_bootstrap` | fresh media LXC (100) only | Creates the admin user. Run once with `ansible/lxc-bootstrap.yml`, not part of `site.yml`. See [Proxmox](infra.md#creating-the-media-lxc-from-scratch) |
 
 Before writing files, each role backs up the existing `compose.yml` and `.env` on the host as `*~` files.
 

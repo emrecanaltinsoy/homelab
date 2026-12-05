@@ -1,0 +1,4 @@
+---
+# Nginx Proxy Manager stack on the network LXC (101). Compose file and data live in network_dir.
+network_dir: /docker/network
+network_ui_port: 81
