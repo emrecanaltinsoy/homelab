@@ -2,8 +2,8 @@
 # Fields the API token can't manage (hostpci, which needs root@pam) and
 # fields Proxmox generates (uuid, vmgenid, disk ids) are ignored.
 resource "proxmox_virtual_environment_vm" "servarr" {
-  node_name = "pve"
-  vm_id     = 104
+  node_name = var.pve_node
+  vm_id     = var.servarr_vm_id
   name      = "servarr"
   on_boot   = true
 
@@ -27,14 +27,14 @@ resource "proxmox_virtual_environment_vm" "servarr" {
   bios = "seabios" # live VM has no bios line in qm config, so it boots with SeaBIOS
 
   efi_disk {
-    datastore_id      = "local-lvm"
+    datastore_id      = var.vm_storage
     file_format       = "raw"
     type              = "4m"
     pre_enrolled_keys = true
   }
 
   disk {
-    datastore_id = "local-lvm"
+    datastore_id = var.vm_storage
     interface    = "scsi0"
     size         = 50
     iothread     = true
@@ -45,9 +45,9 @@ resource "proxmox_virtual_environment_vm" "servarr" {
   scsi_hardware = "virtio-scsi-single"
 
   network_device {
-    bridge      = "vmbr0"
+    bridge      = var.bridge
     model       = "virtio"
-    mac_address = "BC:24:11:83:2B:A4"
+    mac_address = var.servarr_mac
     firewall    = true
   }
 
@@ -59,8 +59,8 @@ resource "proxmox_virtual_environment_vm" "servarr" {
   # are ignored after creation.
   initialization {
     user_account {
-      username = "emrecan"
-      keys     = [trimspace(file(pathexpand("~/.ssh/id_ed25519.pub")))]
+      username = var.admin_user
+      keys     = [trimspace(file(pathexpand(var.ssh_pubkey_path)))]
     }
     ip_config {
       ipv4 {

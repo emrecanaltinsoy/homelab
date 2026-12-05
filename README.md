@@ -171,6 +171,73 @@ This recreates the VM shell and the stacks, but not the data. Tofu can't create 
    - Plex: sign in and claim the server if the data wasn't restored.
    - Arr apps: re-link indexers and download clients if the configs weren't restored.
 
+## App logins and wiring
+
+Apps that have their own login get their values from `ansible/secrets/apps.env.sops`. These are used for the first setup. You can change them later.
+
+| Variables | App | Used by |
+|-----------|-----|---------|
+| `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD` | qBittorrent | arr download clients, wiring |
+| `NZBGET_USERNAME`, `NZBGET_PASSWORD` | NZBGet | Prowlarr download client |
+| `JELLYFIN_ADMIN_USERNAME`, `JELLYFIN_ADMIN_PASSWORD` | Jellyfin | first admin (planned) |
+| `SEERR_ADMIN_EMAIL`, `SEERR_ADMIN_PASSWORD` | Seerr | first admin (planned) |
+
+The arr API keys (`SONARR_API_KEY` and so on) are written into each app's config on a fresh install. Existing apps keep theirs.
+
+### Changing the qBittorrent password
+
+```bash
+scripts/set-qbittorrent-password.py
+```
+
+The script asks for the new password twice. It logs in with the current password (or the temporary one from qBittorrent's logs on a fresh install), sets the new password, updates the qBittorrent client in Sonarr, Radarr, Lidarr, and Prowlarr, and re-encrypts the value into `apps.env.sops`. It stops before changing anything if the login fails.
+
+### Rebuild order
+
+1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory.yml ansible/site.yml -K`.
+2. Set the qBittorrent password with `scripts/set-qbittorrent-password.py`. This is needed before the wiring, because Sonarr and Radarr test the client when it's added.
+3. Wire the apps through their APIs: `ansible-playbook -i ansible/inventory.yml ansible/site.yml -e wire_apps=true`. This adds the root folders (`/data/shows`, `/data/movies`, `/data/music`), the qBittorrent and NZBGet clients, and the Prowlarr links to Sonarr, Radarr, and Lidarr. Each step is skipped if it already exists.
+4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun. The clients then point at `gluetun` instead of the container names.
+
+The wiring is off by default, so the live servarr isn't changed. Its apps have their own logins and keys.
+
+### Manual steps (not automated yet)
+
+- **iGPU passthrough** for Plex and Jellyfin: add `hostpci0 = 0000:00:02` to VM 104 as `root@pam` in the Proxmox UI. The API token can't set it.
+- **Plex:** sign in and claim the server through plex.tv.
+- **Hermes:** Copilot login with `docker exec -it hermes hermes model`.
+- **Jellyfin:** the admin account and libraries (`/data/movies`, `/data/shows`, `/data/music`) through the startup wizard, until its API setup is written.
+- **Seerr:** the setup wizard, until its API setup is written.
+- **NZBGet:** the login comes from sops, but the password change script doesn't cover it yet.
+- **Backups:** copy the archives off the host with `scripts/pull-backups.sh`.
+
+## New host checklist
+
+Use this when moving to a new network, a new Proxmox node, or a new machine. Each value is set in one place; the table says where.
+
+| What | Where | Current value | Notes |
+|------|-------|---------------|-------|
+| Host IPs | `ansible/inventory.yml` | servarr `192.168.1.130`, media `192.168.1.129` | The router reserves these for the MACs below. |
+| Ansible/SSH user and key | `ansible/inventory.yml`, `ansible/group_vars/all.yml` | `emrecan`, `~/.ssh/id_ed25519.pub` | Run `ssh-copy-id` for each host first. |
+| LAN allowed to use Samba | `ansible/group_vars/all.yml` | `192.168.1.0/24` | |
+| Samba share and mount | `ansible/group_vars/all.yml` | share `data`, mount `/data` | UID/GID 1000 must match the owner of the share. |
+| Samba password | `ansible/secrets/smb.env.sops` | sops | |
+| Proxmox node, bridge, storages | `infra/variables.tf` | node `pve`, bridge `vmbr0`, `local-lvm`, `vault`, `vault-backups` | Defaults match this host. |
+| VM and container IDs, MACs | `infra/variables.tf` | servarr 104 (`BC:24:11:83:2B:A4`), media 100 (`BC:24:11:33:9C:59`) | A new MAC means a new DHCP reservation. |
+| Backup target | `infra/variables.tf`, `infra/backups.tf` | `/vault/backups`, guests 100, 101, 103, 104, 105 | Guest IDs are in `backups.tf`. |
+| Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node (see the OpenTofu section). |
+| Ubuntu cloud image | `infra/test-vm.tf` | Ubuntu 24.04 cloud image URL | Used to build new VMs. |
+| Backup pull script | `scripts/pull-backups.sh` | `root@192.168.1.114`, `/vault/backups/dump/` | Override with `PVE_HOST`, `REMOTE_DIR`, `DEST`. |
+| Password script | `scripts/set-qbittorrent-password.py` | `emrecan@192.168.1.130` | Override with `SERVARR`. |
+| iGPU | VM 104 (manual) | `0000:00:02` | Add as `root@pam`; the API token can't set it. |
+| Jellyfin public URL | `media/jellyfin/.env.sops` | `http://10.0.0.121` | Set to the address clients use. |
+| Time zone, UID/GID | `.env.sops` files | `Europe/Madrid`, 1000 | Set `TZ`, `PUID`, `PGID` in each `.env`. |
+| Docker network | `media/arr/compose.yml` | `172.69.0.0/24` | Only change if it clashes with your network. |
+| VPN | `media/arr/.env.sops` | empty (VPN off) | Fill in WireGuard values and set `-e vpn_enabled=true`. |
+| App data paths | `ansible/roles/*/vars/main.yml` | `/docker/homelab/...`, `/docker/plex`, `/docker/jellyfin` | Only change if the data lives elsewhere. |
+
+After changing values, check with `ansible-playbook ... --check --diff -K` and `tofu -chdir=infra plan`.
+
 ## Adding a new stack
 
 1. Add `<name>/compose.yml` (and `.env.sops` if it needs secrets).

@@ -1,0 +1,19 @@
+---
+# Host-specific settings for this homelab. On a new network or machine, check every
+# value here, plus the Tofu variables (infra/variables.tf) and the addresses in
+# ansible/inventory.yml. Compose files and sops values have their own notes in the README.
+
+# LAN allowed to use Samba (media LXC).
+lan_subnet: 192.168.1.0/24
+
+# Controller SSH public key, copied to both hosts by the bootstrap role.
+ssh_pubkey_path: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
+
+# Samba share served by the media LXC and mounted on servarr at /data.
+smb_share_name: data
+smb_mountpoint: /data
+# Owner of the share files, and the UID/GID the containers run as (PUID/PGID).
+service_uid: 1000
+service_gid: 1000
+# Credentials file for the CIFS mount on servarr (created from sops).
+smb_credentials_file: "/home/{{ ansible_user }}/.smbcredentials"

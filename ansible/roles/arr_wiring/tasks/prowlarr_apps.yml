@@ -1,0 +1,50 @@
+---
+# Adds target (Sonarr, Radarr, or Lidarr) to Prowlarr as an application so indexers sync.
+- name: "Prowlarr - list applications"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/applications"
+    headers: { X-Api-Key: "{{ arr_api_keys.prowlarr }}" }
+  register: prowlarr_apps
+  no_log: true
+
+- name: "Prowlarr - read application schema"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/applications/schema"
+    headers: { X-Api-Key: "{{ arr_api_keys.prowlarr }}" }
+  register: app_schema
+  when: target.name not in (prowlarr_apps.json | map(attribute='name') | list)
+  no_log: true
+
+- name: "Prowlarr - reset application fields"
+  ansible.builtin.set_fact:
+    app_fields: []
+  when: target.name not in (prowlarr_apps.json | map(attribute='name') | list)
+
+- name: "Prowlarr - build {{ target.name }} application fields"
+  ansible.builtin.set_fact:
+    app_fields: >-
+      {{ (app_fields | default([])) + [item | combine({'value': app_overrides[item.name]})
+         if item.name in app_overrides else item] }}
+  vars:
+    app_overrides:
+      prowlarrUrl: "http://{{ prowlarr_host }}:9696"
+      baseUrl: "http://{{ target.name | lower }}:{{ target.port }}"
+      apiKey: "{{ arr_api_keys[target.name | lower] }}"
+  loop: "{{ (app_schema.json | selectattr('implementation', 'equalto', target.implementation) | first).fields }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: target.name not in (prowlarr_apps.json | map(attribute='name') | list)
+  no_log: true
+
+- name: "Prowlarr - add {{ target.name }} application"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/applications"
+    method: POST
+    headers: { X-Api-Key: "{{ arr_api_keys.prowlarr }}" }
+    body_format: json
+    status_code: [200, 201]
+    body: >-
+      {{ (app_schema.json | selectattr('implementation', 'equalto', target.implementation) | first)
+         | combine({'name': target.name, 'syncLevel': 'fullSync', 'enable': true, 'fields': app_fields}) }}
+  when: target.name not in (prowlarr_apps.json | map(attribute='name') | list)
+  no_log: true

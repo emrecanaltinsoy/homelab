@@ -1,0 +1,37 @@
+---
+- name: "{{ app.name }}: list root folders"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app.port }}/api/{{ app.ver }}/rootfolder"
+    headers: { X-Api-Key: "{{ arr_api_keys[app.name] }}" }
+    return_content: true
+  register: roots
+  no_log: true
+
+- name: "{{ app.name }}: add root folder {{ app.root }}"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app.port }}/api/{{ app.ver }}/rootfolder"
+    method: POST
+    headers: { X-Api-Key: "{{ arr_api_keys[app.name] }}" }
+    body_format: json
+    body: { path: "{{ app.root }}" }
+    status_code: [200, 201]
+  when: app.root not in (roots.json | map(attribute='path') | list)
+  no_log: true
+
+- name: "{{ app.name }}: list download clients"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app.port }}/api/{{ app.ver }}/downloadclient"
+    headers: { X-Api-Key: "{{ arr_api_keys[app.name] }}" }
+  register: clients
+  no_log: true
+
+- name: "{{ app.name }}: add qBittorrent download client"
+  ansible.builtin.include_tasks: add_client.yml
+  vars:
+    client_app: "{{ app }}"
+    client_present: "{{ 'qBittorrent' in (clients.json | map(attribute='name') | list) }}"
+    client_schema_name: QBittorrent
+    client_name: qBittorrent
+    client_overrides: >-
+      {{ {'host': downloader_host, 'port': 8080, 'username': apps_qbit_user,
+          'password': apps_qbit_password} | combine({app.category_field: app.category}) }}

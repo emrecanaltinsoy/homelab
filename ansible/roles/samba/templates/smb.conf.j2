@@ -5,7 +5,7 @@
    security = user
    map to guest = Bad User
    name resolve order = bcast host
-   hosts allow = 192.168.1.0/24
+   hosts allow = {{ lan_subnet }}
    hosts deny = 0.0.0.0/0
 
 [data]

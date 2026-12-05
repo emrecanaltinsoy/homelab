@@ -2,7 +2,7 @@
 # the create test in the README). The test VM itself was destroyed after the test.
 
 resource "proxmox_virtual_environment_download_file" "noble_cloud_image" {
-  node_name    = "pve"
+  node_name    = var.pve_node
   datastore_id = "local"
   content_type = "import"
   file_name    = "noble-server-cloudimg-amd64.qcow2"

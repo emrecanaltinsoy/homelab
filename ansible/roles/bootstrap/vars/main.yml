@@ -1,9 +1,7 @@
 ---
 bootstrap_user: "{{ ansible_user }}"
-bootstrap_ssh_pubkey: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
-smb_server: //192.168.1.129/data
-smb_mountpoint: /data
-smb_credentials_file: "/home/{{ bootstrap_user }}/.smbcredentials"
+bootstrap_ssh_pubkey: "{{ ssh_pubkey_path }}"
+smb_server: "//{{ hostvars['media'].ansible_host }}/{{ smb_share_name }}"
 docker_packages:
   - docker-ce
   - docker-ce-cli

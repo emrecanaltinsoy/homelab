@@ -1,0 +1,80 @@
+---
+# Connect the arr apps through their APIs: root folders, download clients, and
+# Prowlarr applications. Each step checks first and only adds what's missing, so it
+# can run on fresh and existing installs. API keys are read from each app's
+# config.xml on the host. Logins come from ansible/secrets/apps.env.sops.
+
+- name: Decrypt app logins on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../ansible/secrets/apps.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: apps_env
+  no_log: true
+
+- name: Set app login facts
+  ansible.builtin.set_fact:
+    apps_qbit_user: "{{ (apps_env.stdout | regex_findall('(?m)^QBITTORRENT_USERNAME=(.*)$')) | first }}"
+    apps_qbit_password: "{{ (apps_env.stdout | regex_findall('(?m)^QBITTORRENT_PASSWORD=(.*)$')) | first }}"
+    apps_nzbget_user: "{{ (apps_env.stdout | regex_findall('(?m)^NZBGET_USERNAME=(.*)$')) | first }}"
+    apps_nzbget_password: "{{ (apps_env.stdout | regex_findall('(?m)^NZBGET_PASSWORD=(.*)$')) | first }}"
+  no_log: true
+
+- name: Read API keys from each app's config.xml
+  ansible.builtin.slurp:
+    src: "{{ arr_root }}/{{ item }}/config.xml"
+  loop: [sonarr, radarr, lidarr, prowlarr]
+  register: arr_configs
+  no_log: true
+
+- name: Set API key facts
+  ansible.builtin.set_fact:
+    arr_api_keys: >-
+      {{ arr_api_keys | default({}) | combine({item.item:
+         (item.content | b64decode | regex_findall('<ApiKey>([^<]+)</ApiKey>') | first)}) }}
+  loop: "{{ arr_configs.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  no_log: true
+
+- name: Wait for Sonarr, Radarr, Lidarr, and Prowlarr APIs
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item.port }}/api/{{ item.ver }}/system/status"
+    headers:
+      X-Api-Key: "{{ arr_api_keys[item.name] }}"
+    status_code: 200
+  loop:
+    - { name: sonarr, port: 8989, ver: v3 }
+    - { name: radarr, port: 7878, ver: v3 }
+    - { name: lidarr, port: 8686, ver: v1 }
+    - { name: prowlarr, port: 9696, ver: v1 }
+  retries: 30
+  delay: 5
+  register: api_up
+  until: api_up.status == 200
+  no_log: true
+
+- name: Root folders and download clients for Sonarr, Radarr, and Lidarr
+  ansible.builtin.include_tasks: app_media.yml
+  loop:
+    - { name: sonarr, port: 8989, ver: v3, root: /data/shows, category_field: tvCategory, category: tv-sonarr }
+    - { name: radarr, port: 7878, ver: v3, root: /data/movies, category_field: movieCategory, category: radarr }
+    - { name: lidarr, port: 8686, ver: v1, root: /data/music, category_field: musicCategory, category: lidarr }
+  loop_control:
+    loop_var: app
+    label: "{{ app.name }}"
+
+- name: Prowlarr download clients (qBittorrent and NZBGet)
+  ansible.builtin.include_tasks: prowlarr_clients.yml
+
+- name: Prowlarr applications (Sonarr, Radarr, Lidarr)
+  ansible.builtin.include_tasks: prowlarr_apps.yml
+  loop:
+    - { name: Sonarr, implementation: Sonarr, port: 8989 }
+    - { name: Radarr, implementation: Radarr, port: 7878 }
+    - { name: Lidarr, implementation: Lidarr, port: 8686 }
+  loop_control:
+    loop_var: target
+    label: "{{ target.name }}"

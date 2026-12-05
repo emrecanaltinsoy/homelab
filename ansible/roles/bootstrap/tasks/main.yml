@@ -107,7 +107,7 @@
     path: "{{ smb_mountpoint }}"
     src: "{{ smb_server }}"
     fstype: cifs
-    opts: "uid=1000,gid=1000,credentials={{ smb_credentials_file }},_netdev,nofail,x-systemd.automount,iocharset=utf8"
+    opts: "uid={{ service_uid }},gid={{ service_gid }},credentials={{ smb_credentials_file }},_netdev,nofail,x-systemd.automount,iocharset=utf8"
     dump: "0"
     passno: "0"
     state: present

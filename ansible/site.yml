@@ -29,6 +29,15 @@
   roles:
     - arr
 
+# Off by default: the live servarr has its own apps and logins. Run it on a rebuild with
+# ansible-playbook ... -e wire_apps=true
+- name: Wire arr apps through their APIs (root folders, download clients, Prowlarr)
+  hosts: servarr
+  become: false
+  roles:
+    - role: arr_wiring
+      when: wire_apps | default(false) | bool
+
 - name: Deploy Plex on servarr
   hosts: servarr
   become: false

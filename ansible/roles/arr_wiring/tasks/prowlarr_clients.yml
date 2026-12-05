@@ -1,0 +1,33 @@
+---
+- name: Prowlarr - list download clients
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/downloadclient"
+    headers: { X-Api-Key: "{{ arr_api_keys.prowlarr }}" }
+  register: prowlarr_clients
+  no_log: true
+
+- name: Prowlarr - add qBittorrent
+  ansible.builtin.include_tasks: add_client.yml
+  vars:
+    client_app: { name: prowlarr, port: 9696, ver: v1 }
+    client_present: "{{ 'qBittorrent' in (prowlarr_clients.json | map(attribute='name') | list) }}"
+    client_schema_name: QBittorrent
+    client_name: qBittorrent
+    client_overrides:
+      host: "{{ downloader_host }}"
+      port: 8080
+      username: "{{ apps_qbit_user }}"
+      password: "{{ apps_qbit_password }}"
+
+- name: Prowlarr - add NZBGet
+  ansible.builtin.include_tasks: add_client.yml
+  vars:
+    client_app: { name: prowlarr, port: 9696, ver: v1 }
+    client_present: "{{ 'NZBGet' in (prowlarr_clients.json | map(attribute='name') | list) }}"
+    client_schema_name: Nzbget
+    client_name: NZBGet
+    client_overrides:
+      host: "{{ nzbget_host }}"
+      port: 6789
+      username: "{{ apps_nzbget_user }}"
+      password: "{{ apps_nzbget_password }}"

@@ -2,8 +2,8 @@
 # DHCP address is set by the router (reservation for the MAC below), so the
 # initialization block is ignored.
 resource "proxmox_virtual_environment_container" "media" {
-  node_name    = "pve"
-  vm_id        = 100
+  node_name    = var.pve_node
+  vm_id        = var.media_ct_id
   unprivileged = true
   started      = true
   start_on_boot = true
@@ -28,19 +28,19 @@ resource "proxmox_virtual_environment_container" "media" {
   }
 
   disk {
-    datastore_id = "local-lvm"
+    datastore_id = var.container_storage
     size         = 32
   }
 
   mount_point {
-    volume = "vault:subvol-100-disk-0"
+    volume = var.media_volume
     path   = "/data"
     size   = "700G"
     backup = false # 700G media share; not part of the VM/LXC backup
   }
 
   mount_point {
-    volume = "local-lvm:vm-100-disk-1"
+    volume = var.docker_volume
     path   = "/docker"
     size   = "40G"
     backup = true
@@ -48,8 +48,8 @@ resource "proxmox_virtual_environment_container" "media" {
 
   network_interface {
     name        = "eth0"
-    bridge      = "vmbr0"
-    mac_address = "BC:24:11:33:9C:59"
+    bridge      = var.bridge
+    mac_address = var.media_mac
     firewall    = true
   }
 

@@ -1,8 +1,9 @@
+# Host addresses. On a new network, change ansible_host here first.
 all:
   hosts:
-    servarr:
+    servarr:                     # VM 104 (Docker stacks)
       ansible_host: 192.168.1.130
-      ansible_user: emrecan
-    media:
+      ansible_user: emrecan      # SSH login and owner of app files
+    media:                       # LXC 100 (Samba share for /data)
       ansible_host: 192.168.1.129
       ansible_user: emrecan

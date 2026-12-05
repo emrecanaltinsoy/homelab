@@ -1,0 +1,40 @@
+---
+# Adds a download client from the app's schema, overriding only the listed fields.
+# Expects: client_app, client_present, client_schema_name, client_name,
+# client_overrides (dict of field name -> value).
+- name: "{{ client_app.name }}: read {{ client_name }} client schema"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ client_app.port }}/api/{{ client_app.ver }}/downloadclient/schema"
+    headers: { X-Api-Key: "{{ arr_api_keys[client_app.name] }}" }
+  register: schema
+  when: not (client_present | bool)
+  no_log: true
+
+- name: "{{ client_app.name }}: reset client fields"
+  ansible.builtin.set_fact:
+    client_fields: []
+  when: not (client_present | bool)
+
+- name: "{{ client_app.name }}: build {{ client_name }} client fields"
+  ansible.builtin.set_fact:
+    client_fields: >-
+      {{ (client_fields | default([])) + [item | combine({'value': client_overrides[item.name]})
+         if item.name in client_overrides else item] }}
+  loop: "{{ (schema.json | selectattr('implementation', 'equalto', client_schema_name) | first).fields }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not (client_present | bool)
+  no_log: true
+
+- name: "{{ client_app.name }}: add {{ client_name }} client"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ client_app.port }}/api/{{ client_app.ver }}/downloadclient"
+    method: POST
+    headers: { X-Api-Key: "{{ arr_api_keys[client_app.name] }}" }
+    body_format: json
+    status_code: [200, 201]
+    body: >-
+      {{ (schema.json | selectattr('implementation', 'equalto', client_schema_name) | first)
+         | combine({'name': client_name, 'enable': true, 'fields': client_fields}) }}
+  when: not (client_present | bool)
+  no_log: true
