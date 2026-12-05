@@ -80,13 +80,6 @@
 - name: Reconnect so the new docker and render groups apply to this session
   ansible.builtin.meta: reset_connection
 
-- name: Reload systemd and start the /data automount (fstab entries are only started at boot)
-  ansible.builtin.systemd:
-    name: "{{ smb_mountpoint | trim('/') | replace('/', '-') }}.automount"
-    daemon_reload: true
-    enabled: true
-    state: started
-
 - name: Ensure SSH key for {{ bootstrap_user }} is authorized
   ansible.posix.authorized_key:
     user: "{{ bootstrap_user }}"
@@ -130,6 +123,12 @@
     state: present
     persistent: present
 
+- name: Load the Intel GPU driver (i915) so /dev/dri exists for Plex and Jellyfin (module comes from linux-modules-extra)
+  community.general.modprobe:
+    name: i915
+    state: present
+    persistent: present
+
 - name: Ensure the /data mount point exists (automount needs it)
   ansible.builtin.file:
     path: "{{ smb_mountpoint }}"
@@ -146,3 +145,10 @@
     passno: "0"
     state: present
   notify: Reload systemd
+
+- name: Reload systemd and start the /data automount (fstab entries are only started at boot)
+  ansible.builtin.systemd:
+    name: "{{ smb_mountpoint | trim('/') | replace('/', '-') }}.automount"
+    daemon_reload: true
+    enabled: true
+    state: started

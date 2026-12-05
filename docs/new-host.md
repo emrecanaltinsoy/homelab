@@ -56,6 +56,18 @@ Run on the test VM (`servarr-rebuild`, VM 204) with the same spec and MAC as ser
 - [ ] Jellyfin admin and libraries (`media_first_run`, tested on throwaway containers before the live run)
 - [ ] Seerr setup (`media_first_run`; a config folder owned by root had to be fixed)
 
+Full servarr rebuild (Dec 5), from scratch on a new VM (204) with the iGPU added by hand. The live servarr was stopped during the test:
+
+- [x] Tofu creates the VM from the cloud image (`tofu apply` in a scratch state, stopped, then the PCI device added in the UI)
+- [x] `site.yml --limit servarr`: all stacks up, `/dev/dri` present, Jellyfin libraries and Seerr set up by `media_first_run`
+- [x] `wire_apps=true`, after `scripts/set-qbittorrent-password.py`
+
+Gotchas from the run:
+
+- Run the qBittorrent password script before the wiring. Without it the wiring fails at the first qBittorrent step (401).
+- Registry rate limits (`lscr.io`) can stop the first image pull on a new VM. Wait a few minutes and rerun. The playbook is idempotent.
+- The password script re-encrypts `ansible/secrets/apps.env.sops`. On a test host, don't commit that change, because the file also holds the live host's password.
+
 Media LXC create test (Dec 5), on a scratch container (150) with its own `/data` volume. The container and its volume were removed afterwards:
 
 - [x] Create from the Debian 12 template, with `/data` allocated by the `vault` storage ID

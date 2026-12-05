@@ -115,7 +115,7 @@
     url: "{{ first_run_jf_base }}/Users/AuthenticateByName"
     method: POST
     headers:
-      X-Emby-Authorization: 'MediaBrowser Client="homelab-setup", Device="ansible", DeviceId="homelab-first-run", Version="1.0"'
+      Authorization: 'MediaBrowser Client="homelab-setup", Device="ansible", DeviceId="homelab-first-run", Version="1.0"'
     body_format: json
     body:
       Username: "{{ first_run_jf_user }}"
@@ -132,7 +132,7 @@
     url: "{{ first_run_jf_base }}/Library/VirtualFolders"
     method: GET
     headers:
-      X-Emby-Token: "{{ first_run_jf_auth.json.AccessToken }}"
+      Authorization: 'MediaBrowser Token="{{ first_run_jf_auth.json.AccessToken }}"'
     status_code: [200]
     return_content: true
   register: first_run_jf_libs
@@ -144,7 +144,7 @@
     url: "{{ first_run_jf_base }}/Library/VirtualFolders?name={{ item.name | urlencode }}&collectionType={{ item.type }}&paths={{ item.path | urlencode }}&refreshLibrary=false"
     method: POST
     headers:
-      X-Emby-Token: "{{ first_run_jf_auth.json.AccessToken }}"
+      Authorization: 'MediaBrowser Token="{{ first_run_jf_auth.json.AccessToken }}"'
     body_format: json
     body:
       LibraryOptions:
