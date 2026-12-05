@@ -60,6 +60,17 @@ It stops before changing anything if the login fails. Run it on a rebuild before
 4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun.
 5. Do the manual steps below.
 
+## Tested versions
+
+Images use `latest`, so a fresh pull can move. These are the versions we've seen and tested:
+
+| App | Image | Live (servarr 104) | Rebuild test (Dec 5) |
+|-----|-------|--------------------|----------------------|
+| Jellyfin | `lscr.io/linuxserver/jellyfin:latest` | 10.10.7 | 12.4.0. The first-run wizard and sign-in work with the `Authorization` header. Newer versions reject `X-Emby-Authorization` |
+| Seerr | `ghcr.io/seerr-team/seerr:latest` | 3.5.1 | not recorded |
+
+When `latest` moves, rerun the rebuild test (see [New host](new-host.md#rebuild-test)) before relying on the new version. Pinning a version is an option if a new release breaks the first-run setup.
+
 ## Manual steps
 
 These can't be automated yet, or need a person to sign in.

@@ -62,6 +62,8 @@ Full servarr rebuild (Dec 5), from scratch on a new VM (204) with the iGPU added
 - [x] `site.yml --limit servarr`: all stacks up, `/dev/dri` present, Jellyfin libraries and Seerr set up by `media_first_run`
 - [x] `wire_apps=true`, after `scripts/set-qbittorrent-password.py`
 
+Versions in this run: Jellyfin 12.4.0 (live host runs 10.10.7). See [Apps](apps.md#tested-versions).
+
 Gotchas from the run:
 
 - Run the qBittorrent password script before the wiring. Without it the wiring fails at the first qBittorrent step (401).
