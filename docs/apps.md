@@ -95,6 +95,21 @@ ssh root@192.168.1.114 'pct exec 101 -- bash -c "cd /docker/network && docker co
 
 **After it works:** remove the old containers with `docker rm portainer proxy-nginx-proxy-manager-1` (the `portainer_data` volume stays). Keep `/data/compose/1` for a while as a backup.
 
+## Rotating the Cloudflare token (NPM certificates)
+
+NPM uses one Cloudflare API token to prove domain ownership for the wildcard certificate (DNS challenge). The token lives in `/docker/network/letsencrypt/credentials/credentials-1` on the network LXC. NPM writes this file once and doesn't update it from the UI, so edit the file.
+
+1. In Cloudflare, create a new token: **My Profile → API Tokens → Create Token**, with `Zone → DNS → Edit` and `Zone → Zone → Read`, limited to the domain.
+2. In a terminal on your workstation, paste the token at the prompt. Nothing shows while you type:
+   ```bash
+   printf "New token: "; read -rs T; echo; ssh root@192.168.1.114 "pct exec 101 -- bash -c 'f=/docker/network/letsencrypt/credentials/credentials-1; sed -i "s|^dns_cloudflare_api_token=.*|dns_cloudflare_api_token=\$1|" \$f && chmod 600 \$f'" _ "$T"; unset T
+   ```
+3. Confirm it changed (prints `1`, never the token): `ssh root@192.168.1.114 'pct exec 101 -- grep -c dns_cloudflare_api_token /docker/network/letsencrypt/credentials/credentials-1'`
+4. Test a renewal without issuing a certificate: `ssh emrecan@192.168.1.116 'sudo docker exec nginx-proxy-manager certbot renew --dry-run --cert-name npm-1'`. It can take a few minutes, because certbot waits a random delay and then for DNS to propagate. It should end with `Congratulations, all simulated renewals succeeded`.
+5. Revoke the old token in Cloudflare.
+
+Never paste the token into chats or logs. NPM's debug log can print the credentials it reads, so keep the logs private.
+
 ## Tested versions
 
 Images use `latest`, so a fresh pull can move. These are the versions we've seen and tested:
