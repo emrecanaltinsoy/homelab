@@ -3,10 +3,13 @@ all:
   hosts:
     servarr:                     # VM 104 (Docker stacks)
       ansible_host: 192.168.1.130
-      ansible_user: emrecan      # SSH login and owner of app files
+      ansible_user: "{{ admin_user }}"   # SSH login and owner of app files
     media:                       # LXC 100 (Samba share for /data)
       ansible_host: 192.168.1.129
-      ansible_user: emrecan
+      ansible_user: "{{ admin_user }}"
     network:                     # LXC 101 (Nginx Proxy Manager)
       ansible_host: 192.168.1.116
-      ansible_user: emrecan
+      ansible_user: "{{ admin_user }}"
+    gitea:                       # LXC 103 (Gitea). No Ansible deploy yet.
+      ansible_host: 192.168.1.94
+      ansible_user: "{{ admin_user }}"

@@ -20,7 +20,7 @@ module "gitea" {
 
   mount_points = [
     {
-      volume = var.gitea_data_volume
+      volume = var.fresh_host ? "vault" : var.gitea_data_volume
       path   = "/gitea"
       size   = "50G"
       backup = true

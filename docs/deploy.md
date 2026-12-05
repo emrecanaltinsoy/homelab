@@ -13,7 +13,7 @@ ansible-playbook -i ansible/inventory.yml ansible/site.yml -K                  #
 
 Plays run in this order: `bootstrap` (servarr), `pulse`, `hermes`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, `media_first_run` (fresh installs only), and `samba` (media LXC).
 
-A fresh media LXC needs a one-time bootstrap first (creates the admin user). Run `ansible/lxc-bootstrap.yml` as root before `site.yml`, see [Proxmox](infra.md#creating-the-media-lxc-from-scratch). It isn't part of `site.yml`.
+A new container needs a one-time bootstrap (creates the admin user). Run `ansible/lxc-bootstrap.yml` as root with `--limit <new-host>`, before `site.yml`. See [Proxmox](infra.md#fresh-host). It isn't part of `site.yml`.
 
 ## Roles
 

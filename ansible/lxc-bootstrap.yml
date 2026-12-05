@@ -1,16 +1,15 @@
 ---
-# One-time setup for a freshly created LXC (media LXC 100, network LXC 101). Run it before
-# site.yml, and only on a new container. Connects as root (the key is set by Tofu), creates
-# the admin user, then the other plays can run as that user.
-#   ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root
-# -e ansible_user=root is needed because the inventory sets ansible_user to emrecan, and
+# One-time setup for a freshly created LXC (media 100, network 101, gitea 103). Run it right
+# after Tofu creates the container, and only then. It connects as root with the key Tofu
+# sets, creates the admin user (same name and IDs everywhere), and the other plays can run
+# as that user.
+#   ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root --limit <new-host>
+# -e ansible_user=root is needed because the inventory sets ansible_user to admin_user, and
 # inventory values override a play's remote_user.
-#
-# The network LXC (101) was created before Tofu managed it, and its root login is closed.
-# Bootstrap it with the steps in docs/apps.md ("Network LXC") instead.
+# Live containers already have the admin user and closed root login, so don't run it on them.
 
 - name: Bootstrap a fresh LXC (admin user)
-  hosts: media
+  hosts: media:network:gitea
   become: false
   gather_facts: false
   pre_tasks:

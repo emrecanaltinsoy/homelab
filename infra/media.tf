@@ -20,7 +20,7 @@ module "media" {
 
   mount_points = [
     {
-      volume = var.media_volume
+      volume = var.fresh_host ? "vault" : var.media_volume
       path   = "/data"
       size   = "700G"
       backup = false # 700G media share; not part of the VM/LXC backup

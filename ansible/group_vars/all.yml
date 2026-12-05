@@ -3,6 +3,10 @@
 # value here, plus the Tofu variables (infra/variables.tf) and the addresses in
 # ansible/inventory.yml. Compose files and sops values have their own notes in the README.
 
+# Admin user on every Linux machine (VMs and containers). Created by cloud-init (servarr) or
+# by lxc-bootstrap.yml (containers). Keep it equal to admin_user in infra/variables.tf.
+admin_user: emrecan
+
 # LAN allowed to use Samba (media LXC).
 lan_subnet: 192.168.1.0/24
 

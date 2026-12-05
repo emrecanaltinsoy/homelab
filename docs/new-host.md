@@ -7,13 +7,13 @@ Use this when moving to a new network, a new Proxmox node, or a new machine. Eac
 | What | Where | Current value | Notes |
 |------|-------|---------------|-------|
 | Host IPs | `ansible/inventory.yml` | servarr `192.168.1.130`, media `192.168.1.129` | The router reserves these for the MACs below. |
-| Ansible/SSH user and key | `ansible/inventory.yml`, `ansible/group_vars/all.yml` | `emrecan`, `~/.ssh/id_ed25519.pub` | Run `ssh-copy-id` for each host first. |
+| Admin user name and SSH key | `ansible/group_vars/all.yml` (`admin_user`), `infra/variables.tf` (`admin_user`) | `emrecan`, `~/.ssh/id_ed25519.pub` | Keep the two `admin_user` values equal. Run `ssh-copy-id` for each host first. |
 | LAN allowed to use Samba | `ansible/group_vars/all.yml` | `192.168.1.0/24` | |
 | Samba share and mount | `ansible/group_vars/all.yml` | share `data`, mount `/data` | UID/GID 1000 must match the owner of the share. |
 | Samba password | `ansible/secrets/smb.env.sops` | sops | |
 | Proxmox node, bridge, storages | `infra/variables.tf` | node `pve`, bridge `vmbr0`, `local-lvm`, `vault`, `vault-backups` | Defaults match this host. |
 | VM and container IDs, MACs | `infra/variables.tf`, `infra/{media,network,gitea,servarr,homeassistant}.tf` | servarr 104 (`BC:24:11:83:2B:A4`), media 100 (`BC:24:11:33:9C:59`), network 101 (`BC:24:11:75:99:D3`), gitea 103 (`BC:24:11:E9:BD:42`), homeassistant 105 (`02:29:AE:FD:AB:22`) | A new MAC means a new DHCP reservation. Guests 101, 103, 105 are in `infra/guests.tf`. |
-| Media LXC `/data` volume | `infra/variables.tf` (`media_volume`) | `vault:subvol-100-disk-0` | On a fresh host, `tofu apply -var 'media_volume=vault'` creates a new 700G subvolume. See [Proxmox](infra.md#creating-the-media-lxc-from-scratch). |
+| Fresh host | `infra/variables.tf` (`fresh_host`) | `false` | Set `true` on a new node. Skips live-only imports and creates new data volumes on `vault`. See [Proxmox](infra.md#fresh-host). |
 | Backup target | `infra/variables.tf`, `infra/backups.tf` | `/vault/backups`, guests 100, 101, 103, 104, 105 | Guest IDs are in `backups.tf`. |
 | Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node with the `TofuHomelab` role (see [Proxmox](infra.md#the-api-token)). |
 | Ubuntu cloud image | `infra/test-vm.tf` | Ubuntu 24.04 cloud image URL | Used to build servarr. |
@@ -33,7 +33,7 @@ After changing values, check with `ansible-playbook ... --check --diff -K` and `
 ## Order for a new host
 
 1. Set the Proxmox node values and create the API token ([Proxmox](infra.md)).
-2. Create the ZFS datasets and volumes on the host ([Proxmox host prerequisites](infra.md#proxmox-host-prerequisites)). Then create or import the VMs and containers with `tofu apply`. For a fresh media LXC, create the `/data` volume first and run `lxc-bootstrap.yml` ([Proxmox](infra.md#creating-the-media-lxc-from-scratch)).
+2. Create the ZFS datasets and volumes on the host ([Proxmox host prerequisites](infra.md#proxmox-host-prerequisites)). Then create or import the VMs and containers with `tofu apply`. On a new node, set `fresh_host=true` (see [Proxmox](infra.md#fresh-host)). Then run `lxc-bootstrap.yml` for each new container.
 3. Set the host IPs and the MAC reservations on the router.
 4. `ssh-copy-id` to each host.
 5. Bootstrap and deploy, then the qBittorrent password and the wiring ([Apps](apps.md#rebuild-order)).

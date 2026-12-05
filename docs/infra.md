@@ -85,13 +85,28 @@ If VM 104 is missing, `tofu apply` creates it from the cloud image, with the sam
 
 Passthrough isn't in the config, so creation doesn't need `root@pam`. Add it by hand afterwards (see [Apps](apps.md#manual-steps)).
 
+## Fresh host
+
+Set `fresh_host=true` on a new Proxmox node. Then `tofu apply` creates what's missing: the containers from the template, servarr from the cloud image, the storages, and the nightly backup job. Imports for live-only machines are skipped, and media and gitea get new `vault` volumes.
+
+After that, in order:
+
+1. Run `lxc-bootstrap.yml` for each new container: `-e ansible_user=root --limit <new-host>`.
+2. Run `site.yml` for servarr and the other plays.
+3. Restore the data from backup (media share, gitea, NPM, Home Assistant). The apply doesn't restore data.
+4. Do the manual steps in [Apps](apps.md#manual-steps).
+
+Home Assistant (VM 105) has no disk image in its config, so on a new host it needs a restore or a fresh install.
+
 ## Creating the media LXC from scratch
 
 If container 100 is missing, `tofu apply` creates it from the Debian 12 template (`infra/media-template.tf`, cached on `local`), with a 32G root disk on `local-lvm`, 2G RAM, and root's SSH key and password from `infra/media.tf`. The `/data` mount is `media_volume`. The default is the existing volume `vault:subvol-100-disk-0`, which is right for the live host. On a fresh host, pass a storage ID so Proxmox creates a new 700G subvolume:
 
 ```bash
-tofu -chdir=infra apply -var 'media_volume=vault'
+tofu -chdir=infra apply -var 'fresh_host=true'
 ```
+
+`fresh_host` also skips the imports for machines that exist only on the live host, and creates new data volumes on `vault` for media and gitea. See [Fresh host](#fresh-host).
 
 A storage ID as the volume allocates a new one. This was checked with a scratch container (150) and a 1G volume, which Proxmox created as `vault:subvol-150-disk-0`. The media volume itself is then empty, so the share starts empty. A new volume's top level is owned by root, so the `samba` role sets that top level to the admin user (not recursive, so the live share isn't touched).
 

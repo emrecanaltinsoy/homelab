@@ -37,6 +37,12 @@ variable "media_volume" {
   default     = "vault:subvol-100-disk-0"
 }
 
+variable "fresh_host" {
+  description = "Set true on a new Proxmox host. Skips the imports for machines that only exist on the live host, and creates new data volumes (media and gitea) on vault. Leave false on the live host."
+  type        = bool
+  default     = false
+}
+
 variable "gitea_data_volume" {
   description = "Data volume for /gitea in LXC 103. The default is the existing volume. On a fresh host, use \"vault\" so Proxmox allocates a new one."
   type        = string
@@ -88,7 +94,7 @@ variable "media_mac" {
 variable "admin_user" {
   description = "Linux user created by cloud-init on new VMs (also the Ansible user)."
   type        = string
-  default     = "emrecan"
+  default     = "emrecan" # Keep equal to admin_user in ansible/group_vars/all.yml
 }
 
 variable "ssh_pubkey_path" {
