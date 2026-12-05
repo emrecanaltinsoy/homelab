@@ -53,8 +53,8 @@ Run on the test VM (`servarr-rebuild`, VM 204) with the same spec and MAC as ser
 - [x] Wiring: root folders, qBittorrent clients, Prowlarr links (`-e wire_apps=true`)
 - [ ] Hermes Copilot login (manual)
 - [ ] Plex claim and libraries (manual; needs the iGPU passthrough, which was added by hand)
-- [ ] Jellyfin admin and libraries (API setup not written yet)
-- [ ] Seerr setup (API setup not written yet; a config folder owned by root had to be fixed)
+- [ ] Jellyfin admin and libraries (`media_first_run`, tested on throwaway containers before the live run)
+- [ ] Seerr setup (`media_first_run`; a config folder owned by root had to be fixed)
 
 Fixes found by the test, all in the repo now:
 

@@ -50,6 +50,14 @@
   roles:
     - jellyfin
 
+# Fresh installs only: the Jellyfin wizard, its libraries, and Seerr's first admin.
+# Each step checks first, so this does nothing on the live host.
+- name: First-run setup for Jellyfin and Seerr (fresh installs only)
+  hosts: servarr
+  become: false
+  roles:
+    - media_first_run
+
 - name: Configure Samba on the media LXC
   hosts: media
   become: true

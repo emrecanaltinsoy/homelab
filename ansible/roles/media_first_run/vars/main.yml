@@ -1,0 +1,17 @@
+---
+# First-run setup for Jellyfin and Seerr. Runs only on fresh installs (see tasks).
+# The ports are overridable so the role can be tested against throwaway containers.
+first_run_jellyfin_port: 8096
+first_run_seerr_port: 5055
+
+# Jellyfin wizard values (Dashboard settings can change them later). The wizard has no
+# server name field in 10.10; the name shown is the container hostname.
+first_run_ui_culture: en-US
+first_run_country: ES
+first_run_language: en
+
+# Libraries, created in this order. Paths are the /data share (see docs/apps.md).
+first_run_libraries:
+  - { name: Movies, type: movies, path: /data/movies }
+  - { name: Shows, type: tvshows, path: /data/shows }
+  - { name: Music, type: music, path: /data/music }

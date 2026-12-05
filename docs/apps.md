@@ -9,8 +9,8 @@ Apps that have their own login get their values from `ansible/secrets/apps.env.s
 | Variables | App | Used by |
 |-----------|-----|---------|
 | `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD` | qBittorrent | arr download clients, wiring |
-| `JELLYFIN_ADMIN_USERNAME`, `JELLYFIN_ADMIN_PASSWORD` | Jellyfin | first admin (planned) |
-| `SEERR_ADMIN_EMAIL`, `SEERR_ADMIN_PASSWORD` | Seerr | first admin (planned) |
+| `JELLYFIN_ADMIN_USERNAME`, `JELLYFIN_ADMIN_PASSWORD` | Jellyfin, Seerr | first Jellyfin admin on a fresh install. Seerr signs in with this account |
+| `SEERR_ADMIN_EMAIL` | Seerr | email on the Seerr admin account (any address; it doesn't need to be real) |
 
 The arr API keys (`SONARR_API_KEY` and so on) are in `ansible/secrets/arr.env.sops`. On a fresh install, the arr apps are seeded with them. Existing apps keep their own keys, which the wiring reads from each app's `config.xml`.
 
@@ -67,8 +67,7 @@ These can't be automated yet, or need a person to sign in.
 - **iGPU passthrough** (Plex and Jellyfin hardware transcoding): add `hostpci0 = 0000:00:02` to VM 104 as `root@pam` in the Proxmox UI. The API token can't set it. Then restart the VM.
 - **Plex:** sign in and claim the server through plex.tv. Libraries point at `/data/movies`, `/data/shows`, and `/data/music`.
 - **Hermes:** Copilot login: `docker exec -it hermes hermes model`, then the device-code prompt. See [Deploy](deploy.md#hermes-auth).
-- **Jellyfin:** the admin account (from sops) and libraries, through the startup wizard, until its API setup is written.
-- **Seerr:** the setup wizard, until its API setup is written.
+- **Jellyfin and Seerr on a fresh install:** nothing to do. `media_first_run` runs the Jellyfin startup wizard, creates the admin and the Movies, Shows, and Music libraries, then sets Seerr up with the same admin. It only runs when Jellyfin's wizard isn't complete and Seerr isn't initialized. On a live host it does nothing. See [Deploy](deploy.md#roles).
 - **Backups:** copy the archives off the host with `scripts/pull-backups.sh` (see [Backup and recovery](backup-recovery.md#copy-archives-off-the-host)).
 - **Network LXC (101), USB serial devices:** Tofu doesn't manage these raw lines, so a rebuilt container needs them added by hand. Edit `/etc/pve/lxc/101.conf` on the PVE host (root) and add:
 

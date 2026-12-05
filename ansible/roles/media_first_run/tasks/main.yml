@@ -1,0 +1,213 @@
+---
+# First-run setup for Jellyfin and Seerr. Each part checks its own "done" flag first, so
+# it only runs on a fresh install. On existing installs every step is skipped.
+# Logins come from ansible/secrets/apps.env.sops. Seerr signs in with the Jellyfin admin
+# account, so SEERR_ADMIN_PASSWORD isn't used.
+# Check mode skips the writes. The read-only checks still run.
+
+- name: Decrypt app logins on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../ansible/secrets/apps.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: first_run_env
+  no_log: true
+
+- name: Set first-run login facts
+  ansible.builtin.set_fact:
+    first_run_jf_user: "{{ (first_run_env.stdout | regex_findall('(?m)^JELLYFIN_ADMIN_USERNAME=(.*)$')) | first }}"
+    first_run_jf_password: "{{ (first_run_env.stdout | regex_findall('(?m)^JELLYFIN_ADMIN_PASSWORD=(.*)$')) | first }}"
+    first_run_seerr_email: "{{ (first_run_env.stdout | regex_findall('(?m)^SEERR_ADMIN_EMAIL=(.*)$')) | first }}"
+    first_run_jf_base: "http://{{ ansible_host }}:{{ first_run_jellyfin_port }}"
+    first_run_seerr_base: "http://{{ ansible_host }}:{{ first_run_seerr_port }}"
+  no_log: true
+
+# ---- Jellyfin -----------------------------------------------------------------
+
+- name: Wait for Jellyfin to answer
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/System/Info/Public"
+    method: GET
+    status_code: 200
+    return_content: true
+  register: first_run_jf_public
+  until: first_run_jf_public.status == 200
+  retries: 30
+  delay: 10
+  check_mode: false
+  changed_when: false
+
+- name: Set the Jellyfin wizard state fact
+  ansible.builtin.set_fact:
+    first_run_jf_fresh: "{{ not (first_run_jf_public.json.StartupWizardCompleted | default(true)) }}"
+
+- name: Jellyfin - wait until the startup wizard is ready (it answers 503 while migrating)
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/Startup/Configuration"
+    method: GET
+    status_code: 200
+  register: first_run_jf_wizard
+  until: first_run_jf_wizard.status == 200
+  retries: 30
+  delay: 5
+  check_mode: false
+  changed_when: false
+  when: first_run_jf_fresh
+
+- name: Jellyfin - set server name and locale
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/Startup/Configuration"
+    method: POST
+    body_format: json
+    body:
+      UICulture: "{{ first_run_ui_culture }}"
+      MetadataCountryCode: "{{ first_run_country }}"
+      PreferredMetadataLanguage: "{{ first_run_language }}"
+    status_code: [204]
+  changed_when: true
+  when: first_run_jf_fresh and not ansible_check_mode
+
+- name: Jellyfin - read the default first user (the server creates it on this call)
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/Startup/User"
+    method: GET
+    status_code: [200]
+  when: first_run_jf_fresh and not ansible_check_mode
+  changed_when: false
+
+- name: Jellyfin - create the admin user
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/Startup/User"
+    method: POST
+    body_format: json
+    body:
+      Name: "{{ first_run_jf_user }}"
+      Password: "{{ first_run_jf_password }}"
+    status_code: [204]
+  changed_when: true
+  when: first_run_jf_fresh and not ansible_check_mode
+  no_log: true
+
+- name: Jellyfin - remote access settings
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/Startup/RemoteAccess"
+    method: POST
+    body_format: json
+    body:
+      EnableRemoteAccess: true
+      EnableAutomaticPortMapping: false
+    status_code: [204]
+  changed_when: true
+  when: first_run_jf_fresh and not ansible_check_mode
+
+- name: Jellyfin - complete the wizard
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/Startup/Complete"
+    method: POST
+    status_code: [204]
+  changed_when: true
+  when: first_run_jf_fresh and not ansible_check_mode
+
+- name: Jellyfin - sign in as the admin to create libraries
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/Users/AuthenticateByName"
+    method: POST
+    headers:
+      X-Emby-Authorization: 'MediaBrowser Client="homelab-setup", Device="ansible", DeviceId="homelab-first-run", Version="1.0"'
+    body_format: json
+    body:
+      Username: "{{ first_run_jf_user }}"
+      Pw: "{{ first_run_jf_password }}"
+    status_code: [200]
+    return_content: true
+  changed_when: true
+  register: first_run_jf_auth
+  when: first_run_jf_fresh and not ansible_check_mode
+  no_log: true
+
+- name: Jellyfin - read existing libraries
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/Library/VirtualFolders"
+    method: GET
+    headers:
+      X-Emby-Token: "{{ first_run_jf_auth.json.AccessToken }}"
+    status_code: [200]
+    return_content: true
+  register: first_run_jf_libs
+  when: first_run_jf_fresh and not ansible_check_mode
+  no_log: true
+
+- name: Jellyfin - create the libraries that are missing
+  ansible.builtin.uri:
+    url: "{{ first_run_jf_base }}/Library/VirtualFolders?name={{ item.name | urlencode }}&collectionType={{ item.type }}&paths={{ item.path | urlencode }}&refreshLibrary=false"
+    method: POST
+    headers:
+      X-Emby-Token: "{{ first_run_jf_auth.json.AccessToken }}"
+    body_format: json
+    body:
+      LibraryOptions:
+        PathInfos:
+          - Path: "{{ item.path }}"
+    status_code: [204]
+  changed_when: true
+  loop: "{{ first_run_libraries }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - first_run_jf_fresh
+    - not ansible_check_mode
+    - item.name not in (first_run_jf_libs.json | map(attribute='Name') | list)
+  no_log: true
+
+# ---- Seerr --------------------------------------------------------------------
+
+- name: Wait for Seerr to answer
+  ansible.builtin.uri:
+    url: "{{ first_run_seerr_base }}/api/v1/settings/public"
+    method: GET
+    status_code: 200
+    return_content: true
+  register: first_run_seerr_public
+  until: first_run_seerr_public.status == 200
+  retries: 30
+  delay: 5
+  check_mode: false
+  changed_when: false
+
+- name: Seerr - sign in with the Jellyfin admin and set Jellyfin as the server
+  ansible.builtin.uri:
+    url: "{{ first_run_seerr_base }}/api/v1/auth/jellyfin"
+    method: POST
+    body_format: json
+    body:
+      username: "{{ first_run_jf_user }}"
+      password: "{{ first_run_jf_password }}"
+      hostname: "{{ ansible_host }}"
+      port: "{{ first_run_jellyfin_port }}"
+      useSsl: false
+      urlBase: ""
+      email: "{{ first_run_seerr_email }}"
+      serverType: 2  # Jellyfin
+    status_code: [200]
+    return_content: true
+  changed_when: true
+  register: first_run_seerr_login
+  when:
+    - not first_run_seerr_public.json.initialized
+    - not ansible_check_mode
+  no_log: true
+
+- name: Seerr - mark the app as initialized (keeps the session cookie from the sign-in)
+  ansible.builtin.uri:
+    url: "{{ first_run_seerr_base }}/api/v1/settings/initialize"
+    method: POST
+    headers:
+      Cookie: "{{ first_run_seerr_login.set_cookie | regex_search('connect\\.sid=[^;]+') }}"
+    status_code: [200]
+  changed_when: true
+  when:
+    - not first_run_seerr_public.json.initialized
+    - not ansible_check_mode
+  no_log: true
