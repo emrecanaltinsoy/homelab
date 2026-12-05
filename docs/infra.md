@@ -73,7 +73,7 @@ The `/data` volume for LXC 100 is created by Proxmox on the first apply (see [Cr
 
 ## Creating servarr from scratch
 
-If VM 104 is missing, `tofu apply` creates it from the cloud image, with the same spec as before (4 vCPU, 8 GB RAM, 50 GB disk), and cloud-init for the admin user and SSH key. Settings that matter only for creation (`import_from`, `initialization`) are ignored after import, so the live VM plans clean. This path is planned but not yet tested end to end; see the rebuild test in [Backup and recovery](backup-recovery.md#rebuild-from-scratch-no-backup).
+If VM 104 is missing, `tofu apply` creates it from the cloud image, with the same spec as before (4 vCPU, 8 GB RAM, 50 GB disk), and cloud-init for the admin user and SSH key. Settings that matter only for creation (`import_from`, `initialization`) are ignored after import, so the live VM plans clean. The create path was tested end to end on a scratch VM (VM 204, see the rebuild test in [New host](new-host.md#rebuild-test)). The full from-scratch rebuild is in [Backup and recovery](backup-recovery.md#rebuild-from-scratch-no-backup).
 
 Passthrough isn't in the config, so creation doesn't need `root@pam`. Add it by hand afterwards (see [Apps](apps.md#manual-steps)).
 
@@ -85,7 +85,9 @@ If container 100 is missing, `tofu apply` creates it from the Debian 12 template
 tofu -chdir=infra apply -var 'media_volume=vault'
 ```
 
-A storage ID as the volume allocates a new one. This was checked with a scratch container (150) and a 1G volume, which Proxmox created as `vault:subvol-150-disk-0`. The media volume itself is then empty, so the share starts empty.
+A storage ID as the volume allocates a new one. This was checked with a scratch container (150) and a 1G volume, which Proxmox created as `vault:subvol-150-disk-0`. The media volume itself is then empty, so the share starts empty. A new volume's top level is owned by root, so the `samba` role sets that top level to the admin user (not recursive, so the live share isn't touched).
+
+Tested on Dec 5 with a second scratch container (150) with `/data` on `vault`: the bootstrap, then the `samba` role as root. `smbd` and `nmbd` start, the config passes `testparm`, `emrecan` signs in over SMB, a wrong password is rejected, and a second run changes nothing. The scratch container and its volume were removed.
 
 Then run the one-time bootstrap, which creates the admin user, and the normal playbook:
 

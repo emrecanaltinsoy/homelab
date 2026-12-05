@@ -68,4 +68,4 @@ This recreates the VM and the stacks, but not the app data. In order:
 
 The data isn't restored in this path. The media share (`/data`) is on the media LXC and survives. The app databases, Pulse's encryption key, Hermes sessions, and Plex and Jellyfin libraries are lost, which is why the nightly backup matters.
 
-The from-scratch path is not yet tested end to end. The rebuild test is in [New host](new-host.md#rebuild-test).
+The from-scratch path was tested on a scratch VM. The results are in [New host](new-host.md#rebuild-test).

@@ -56,6 +56,13 @@ Run on the test VM (`servarr-rebuild`, VM 204) with the same spec and MAC as ser
 - [ ] Jellyfin admin and libraries (`media_first_run`, tested on throwaway containers before the live run)
 - [ ] Seerr setup (`media_first_run`; a config folder owned by root had to be fixed)
 
+Media LXC create test (Dec 5), on a scratch container (150) with its own `/data` volume. The container and its volume were removed afterwards:
+
+- [x] Create from the Debian 12 template, with `/data` allocated by the `vault` storage ID
+- [x] `media-bootstrap.yml`: user `emrecan` (UID/GID 1000), sudo, SSH key; a second run changes nothing
+- [x] `samba` role as root: `smbd` and `nmbd` active, `testparm` passes, login works, a wrong password is rejected, write access on `/data`; a second run changes nothing
+- [x] Fix found by the test: the new volume's top level was root-owned, so the share was read-only. The role now sets it to the admin user
+
 Fixes found by the test, all in the repo now:
 
 - `/docker` is created by the bootstrap, owned by the admin user

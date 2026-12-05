@@ -19,6 +19,14 @@
     msg: "{{ samba_shares_path }} does not exist on the media LXC"
   when: not data_dir.stat.exists
 
+- name: Make {{ samba_shares_path }} owned by {{ samba_user }} (top level only, not recursive)
+  ansible.builtin.file:
+    path: "{{ samba_shares_path }}"
+    state: directory
+    owner: "{{ samba_user }}"
+    group: "{{ samba_user }}"
+    mode: "0755"
+
 - name: Render smb.conf (validated with testparm)
   ansible.builtin.template:
     src: smb.conf.j2

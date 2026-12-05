@@ -27,7 +27,7 @@ A fresh media LXC needs a one-time bootstrap first (creates the admin user). Run
 | `arr_wiring` | arr APIs | Root folders, download clients, and Prowlarr links. See [Apps](apps.md) |
 | `plex` | `media/plex/compose.yml` | Tautulli stays off (see below) |
 | `jellyfin` | `media/jellyfin/compose.yml` | |
-| `samba` | media LXC (100), not a compose stack | Serves `/data` only. Password from `ansible/secrets/smb.env.sops` |
+| `samba` | media LXC (100), not a compose stack | Serves `/data` only. Sets the top level of `/data` to the admin user (not recursive). Password from `ansible/secrets/smb.env.sops` |
 | `media_first_run` | Jellyfin and Seerr APIs | Fresh installs only: Jellyfin wizard, admin, libraries (Movies, Shows, Music under `/data`), and Seerr's first admin and initialize. Each step checks first. Logins from `ansible/secrets/apps.env.sops` |
 | `container_bootstrap` | fresh media LXC (100) only | Creates the admin user. Run once with `ansible/media-bootstrap.yml`, not part of `site.yml`. See [Proxmox](infra.md#creating-the-media-lxc-from-scratch) |
 
