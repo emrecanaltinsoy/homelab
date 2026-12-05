@@ -1,7 +1,7 @@
 # Ubuntu 24.04 cloud image, cached on `local` for creating VMs from scratch (see
 # the create test in the README). The test VM itself was destroyed after the test.
 
-resource "proxmox_virtual_environment_download_file" "noble_cloud_image" {
+resource "proxmox_download_file" "noble_cloud_image" {
   node_name    = var.pve_node
   datastore_id = "local"
   content_type = "import"

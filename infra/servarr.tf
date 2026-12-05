@@ -39,7 +39,7 @@ resource "proxmox_virtual_environment_vm" "servarr" {
     size         = 50
     iothread     = true
     # Used only when VM 104 is created from scratch (cloud image, resized to 50G).
-    import_from  = proxmox_virtual_environment_download_file.noble_cloud_image.id
+    import_from  = proxmox_download_file.noble_cloud_image.id
   }
 
   scsi_hardware = "virtio-scsi-single"

@@ -32,7 +32,7 @@ resource "proxmox_virtual_environment_container" "media" {
   # the password and key for root only; ansible/roles/container_bootstrap creates the
   # admin user from root.
   operating_system {
-    template_file_id = proxmox_virtual_environment_download_file.debian_lxc_template.id
+    template_file_id = proxmox_download_file.debian_lxc_template.id
     type             = "debian"
   }
 
