@@ -1,0 +1,15 @@
+---
+# Gitea (native install, not Docker), as on LXC 103. Pinned version; the live instance
+# keeps its binary until someone changes gitea_version and removes the old binary.
+gitea_version: "1.25.4"
+gitea_bin: /usr/local/bin/gitea
+gitea_url: "https://dl.gitea.com/gitea/{{ gitea_version }}/gitea-{{ gitea_version }}-linux-amd64"
+gitea_user: gitea
+gitea_home: /var/lib/gitea
+gitea_data_dir: "{{ gitea_home }}/data"
+gitea_config: /etc/gitea/app.ini
+# Repositories live on the vault volume mounted at /gitea (backed up with the container).
+gitea_repo_root: /gitea/repositories
+gitea_domain: gitea.emrecanaltinsoy.com
+gitea_no_reply_address: emrecanaltinsoy@gmail.com
+gitea_http_port: 3000

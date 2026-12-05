@@ -60,6 +60,20 @@ It stops before changing anything if the login fails. Run it on a rebuild before
 4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun.
 5. Do the manual steps below.
 
+## Gitea (LXC 103)
+
+Gitea runs as a native install (not Docker): the binary `/usr/local/bin/gitea`, a systemd unit `gitea.service` running as the `gitea` user, and config in `/etc/gitea/app.ini`. The database is SQLite at `/var/lib/gitea/data/gitea.db`.
+
+**Repositories** are on the 50G volume mounted at `/gitea` (`/gitea/repositories`). The nightly backup covers that volume. Keep the database on the container's own disk. SQLite doesn't work reliably on network shares, which is why the repos are not on the Samba share.
+
+The `gitea` role (`ansible/roles/gitea`) manages it, and creates only what's missing: the pinned binary (checked against the upstream SHA-256), the user, the folders, `app.ini`, and the unit. On the live host it changes nothing. The secrets (`GITEA_INTERNAL_TOKEN`, `GITEA_JWT_SECRET`, `GITEA_LFS_JWT_SECRET`) come from `ansible/secrets/apps.env.sops`.
+
+**First admin (fresh installs):** if `GITEA_ADMIN_USERNAME`, `GITEA_ADMIN_PASSWORD`, and `GITEA_ADMIN_EMAIL` are in sops, the role creates that admin when the database has no users. Without them, create the admin by hand: `sudo -u gitea /usr/local/bin/gitea admin user create --admin --username <name> --email <email> --config /etc/gitea/app.ini`.
+
+**Setup on a new container:** bootstrap it first (`lxc-bootstrap.yml`, see [Proxmox](infra.md#fresh-host)), then run `site.yml --limit gitea -K`.
+
+**Moving the repos** (done on Dec 6, for reference): stop Gitea, copy `/var/lib/gitea/data/gitea-repositories` to `/gitea/repositories`, set `ROOT` in `app.ini`, run `gitea admin regenerate hooks`, then start Gitea. Check that repos clone.
+
 ## Network LXC (101)
 
 Nginx Proxy Manager runs here from `network/compose.yml`, deployed by the `network` role to `/docker/network`. Its data is in `/docker/network/data` and `/docker/network/letsencrypt`, and it's never overwritten by the role. Portainer is in the same compose file behind the `portainer` profile, so it's off by default.

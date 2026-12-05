@@ -69,3 +69,10 @@
   become: true
   roles:
     - network
+
+- name: Deploy Gitea on the gitea LXC
+  hosts: gitea
+  become: true
+  roles:
+    - gitea
+

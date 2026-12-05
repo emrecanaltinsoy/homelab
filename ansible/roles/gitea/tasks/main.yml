@@ -1,0 +1,148 @@
+---
+# Gitea on LXC 103. Every step creates only what's missing, so the live instance is never
+# changed. A fresh install gets the binary, user, folders, config, and unit from here.
+# Secrets and the optional first admin come from ansible/secrets/apps.env.sops.
+
+- name: Decrypt Gitea secrets on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../ansible/secrets/apps.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: gitea_env
+  no_log: true
+
+- name: Set Gitea secret facts
+  ansible.builtin.set_fact:
+    gitea_internal_token: "{{ (gitea_env.stdout | regex_findall('(?m)^GITEA_INTERNAL_TOKEN=(.*)$')) | first }}"
+    gitea_jwt_secret: "{{ (gitea_env.stdout | regex_findall('(?m)^GITEA_JWT_SECRET=(.*)$')) | first }}"
+    gitea_lfs_jwt_secret: "{{ (gitea_env.stdout | regex_findall('(?m)^GITEA_LFS_JWT_SECRET=(.*)$')) | first }}"
+    gitea_admin_user: "{{ (gitea_env.stdout | regex_findall('(?m)^GITEA_ADMIN_USERNAME=(.*)$')) | first | default('') }}"
+    gitea_admin_password: "{{ (gitea_env.stdout | regex_findall('(?m)^GITEA_ADMIN_PASSWORD=(.*)$')) | first | default('') }}"
+    gitea_admin_email: "{{ (gitea_env.stdout | regex_findall('(?m)^GITEA_ADMIN_EMAIL=(.*)$')) | first | default('') }}"
+  no_log: true
+
+- name: Check for the Gitea binary
+  ansible.builtin.stat:
+    path: "{{ gitea_bin }}"
+  register: gitea_bin_stat
+
+- name: Install the pinned Gitea binary (only when missing, checksum from upstream)
+  ansible.builtin.get_url:
+    url: "{{ gitea_url }}"
+    dest: "{{ gitea_bin }}"
+    mode: "0755"
+    owner: root
+    group: root
+    checksum: "sha256:{{ gitea_url }}.sha256"
+  when: not gitea_bin_stat.stat.exists
+
+- name: Check for the gitea system user
+  ansible.builtin.command: id -u {{ gitea_user }}
+  register: gitea_user_check
+  failed_when: false
+  changed_when: false
+
+- name: Create the gitea system user (only when missing)
+  ansible.builtin.user:
+    name: "{{ gitea_user }}"
+    system: true
+    home: "{{ gitea_home }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+  when: gitea_user_check.rc != 0
+
+- name: Check the Gitea folders
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: gitea_dirs
+  loop:
+    - "{{ gitea_home }}"
+    - "{{ gitea_data_dir }}"
+    - "{{ gitea_repo_root }}"
+    - "{{ gitea_config | dirname }}"
+
+- name: Create the Gitea folders that are missing
+  ansible.builtin.file:
+    path: "{{ item.item }}"
+    state: directory
+    owner: "{{ gitea_user }}"
+    group: "{{ gitea_user }}"
+    mode: "0750"
+  loop: "{{ gitea_dirs.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not item.stat.exists
+
+- name: Check for app.ini
+  ansible.builtin.stat:
+    path: "{{ gitea_config }}"
+  register: gitea_config_stat
+
+- name: Write app.ini (fresh install only, never overwritten)
+  ansible.builtin.template:
+    src: app.ini.j2
+    dest: "{{ gitea_config }}"
+    owner: root
+    group: "{{ gitea_user }}"
+    mode: "0640"
+  when: not gitea_config_stat.stat.exists
+  no_log: true
+  notify: Reload Gitea
+
+- name: Check for the Gitea systemd unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/gitea.service
+  register: gitea_unit_stat
+
+- name: Write the Gitea systemd unit (fresh install only)
+  ansible.builtin.template:
+    src: gitea.service.j2
+    dest: /etc/systemd/system/gitea.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: not gitea_unit_stat.stat.exists
+  notify: Reload systemd
+
+- name: Enable and start Gitea
+  ansible.builtin.systemd:
+    name: gitea
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Wait for the Gitea web UI to answer
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ gitea_http_port }}/"
+    method: GET
+    status_code: 200
+  register: gitea_web
+  until: gitea_web.status == 200
+  retries: 30
+  delay: 5
+  check_mode: false
+  changed_when: false
+
+- name: Count the Gitea users (to know whether the first admin is needed)
+  ansible.builtin.command: "{{ gitea_bin }} admin user list --config {{ gitea_config }}"
+  become: true
+  become_user: "{{ gitea_user }}"
+  register: gitea_users
+  changed_when: false
+  check_mode: false
+  when: gitea_admin_user | length > 0
+
+- name: Create the first Gitea admin (only when there are no users and the sops values exist)
+  ansible.builtin.command: >-
+    {{ gitea_bin }} admin user create --admin --username {{ gitea_admin_user }}
+    --password {{ gitea_admin_password }} --email {{ gitea_admin_email }}
+    --must-change-password=false --config {{ gitea_config }}
+  become: true
+  become_user: "{{ gitea_user }}"
+  when:
+    - gitea_admin_user | length > 0
+    - (gitea_users.stdout_lines | length) <= 1
+  no_log: true
+  changed_when: true

@@ -97,7 +97,7 @@ scripts/backup-tofu-state.sh
     ```bash
     ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
     ```
-12. Restore the data from backup. It isn't automated: the media share, gitea, the NPM database, and Home Assistant.
+12. Restore the data from backup. It isn't automated: the media share, gitea's repositories and database, the NPM database, and Home Assistant. Gitea's `site.yml` play installs it fresh if the data isn't restored.
 13. Set the qBittorrent password. On a fresh install, the temporary one is in its logs:
     ```bash
     SERVARR=emrecan@<servarr-ip> scripts/set-qbittorrent-password.py

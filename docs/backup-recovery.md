@@ -56,7 +56,7 @@ Note: restoring the archive also restores its PCI passthrough line, and that nee
 
 ## Restore an LXC from backup
 
-Containers (media 100, network 101, gitea 103) are backed up as `.tar.zst` archives (the `.tar` from before Dec 6 is uncompressed). On the PVE shell, stop the container and make sure it's gone, then restore it under the same ID:
+Gitea's repositories are on the `/gitea` volume of LXC 103, so the container backup includes them. Containers (media 100, network 101, gitea 103) are backed up as `.tar.zst` archives (the `.tar` from before Dec 6 is uncompressed). On the PVE shell, stop the container and make sure it's gone, then restore it under the same ID:
 
 ```bash
 pct stop 101                     # if it's still running
