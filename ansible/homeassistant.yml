@@ -1,0 +1,13 @@
+# Home Assistant OS (VM 105): first run (onboarding) on a fresh VM. Existing VMs are skipped.
+#   ansible-playbook -i ansible/inventory.yml ansible/homeassistant.yml
+# On a new VM, set its address in the inventory first (or override with -e ansible_host=...).
+# See docs/infra.md#home-assistant-from-scratch.
+
+- name: Set up Home Assistant OS (first run)
+  hosts: homeassistant
+  become: false
+  gather_facts: false
+  # Everything runs from the controller over HTTP and the websocket. No SSH before the add-on exists.
+  connection: local
+  roles:
+    - homeassistant

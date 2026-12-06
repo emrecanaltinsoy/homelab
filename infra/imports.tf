@@ -25,8 +25,10 @@ import {
   id       = "backup-51df4dcc-9a3c-4c82-8c3e-88d7e0859124"
 }
 
-# Community-script guests (see guests.tf).
+# Home Assistant OS VM (live VM 105). Skipped on a fresh host, where the VM is created from
+# the HAOS image instead (see homeassistant.tf).
 import {
-  to = proxmox_virtual_environment_vm.homeassistant
-  id = "${var.pve_node}/105"
+  for_each = var.fresh_host ? toset([]) : toset(["live"])
+  to       = proxmox_virtual_environment_vm.homeassistant
+  id       = "${var.pve_node}/${var.homeassistant_vm_id}"
 }

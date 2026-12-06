@@ -1,0 +1,7 @@
+---
+# Must match haos_version in infra/variables.tf (the Tofu import path depends on it).
+haos_version: "18.4"
+haos_import_dir: /var/lib/vz/import
+haos_image_name: "haos_ova-{{ haos_version }}.qcow2"
+haos_release_url: "https://github.com/home-assistant/operating-system/releases/download/{{ haos_version }}/{{ haos_image_name }}.xz"
+haos_release_api: "https://api.github.com/repos/home-assistant/operating-system/releases/tags/{{ haos_version }}"

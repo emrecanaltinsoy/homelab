@@ -80,7 +80,7 @@ scripts/backup-tofu-state.sh
 **Manual, in the Proxmox UI (as root@pam)**
 
 8. **Servarr (VM 104):** Hardware, Add, PCI Device, `0000:00:02`. Then start it.
-9. **Home Assistant (VM 105):** Hardware, Add, USB Device, `10c4:ea60`. Then restore its disk from backup, or install it fresh.
+9. **Home Assistant (VM 105):** Hardware, Add, USB Device, `10c4:ea60`. The VM comes from Tofu and the HAOS image, then the first run and the SSH add-on are set up as in [Home Assistant from scratch](infra.md#home-assistant-from-scratch).
 
 **Users on the new containers**
 

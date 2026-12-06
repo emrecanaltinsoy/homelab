@@ -1,0 +1,86 @@
+---
+# Home Assistant OS first run. Only fresh VMs are onboarded (create the owner, finish the
+# setup steps). On an existing VM every step is skipped. The SSH add-on is set up by hand (see
+# docs/infra.md#home-assistant-from-scratch).
+# The owner login comes from ansible/secrets/homeassistant.env.sops (HA_OWNER_USERNAME, HA_OWNER_PASSWORD).
+# Check mode skips the writes. The read-only checks still run.
+
+- name: Decrypt the Home Assistant owner login on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/secrets/homeassistant.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: ha_env
+  no_log: true
+
+- name: Set the owner login facts
+  ansible.builtin.set_fact:
+    ha_owner_user: "{{ (ha_env.stdout | regex_findall('(?m)^HA_OWNER_USERNAME=(.*)$')) | first }}"
+    ha_owner_password: "{{ (ha_env.stdout | regex_findall('(?m)^HA_OWNER_PASSWORD=(.*)$')) | first }}"
+  no_log: true
+
+- name: Wait for Home Assistant to answer
+  ansible.builtin.uri:
+    url: "{{ ha_base }}/api/onboarding"
+    status_code: 200
+    return_content: true
+  register: ha_onboarding
+  until: ha_onboarding.status == 200
+  retries: 60
+  delay: 10
+  check_mode: false
+  changed_when: false
+
+- name: Set the fresh-install fact
+  ansible.builtin.set_fact:
+    ha_fresh: "{{ ha_onboarding.json | selectattr('step', 'equalto', 'user') | map(attribute='done') | first | bool == false }}"
+
+# ---- Fresh install: create the owner and finish onboarding --------------------------------
+
+- name: Create the owner user (fresh installs only)
+  ansible.builtin.uri:
+    url: "{{ ha_base }}/api/onboarding/users"
+    method: POST
+    body_format: json
+    body:
+      client_id: "{{ ha_base }}/"
+      name: "{{ ha_owner_user }}"
+      username: "{{ ha_owner_user }}"
+      password: "{{ ha_owner_password }}"
+      language: en
+    status_code: [200]
+    return_content: true
+  register: ha_user
+  when: ha_fresh and not ansible_check_mode
+  no_log: true
+
+- name: Exchange the owner auth code for an access token (fresh installs only)
+  ansible.builtin.uri:
+    url: "{{ ha_base }}/auth/token"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      grant_type: authorization_code
+      code: "{{ ha_user.json.auth_code }}"
+      client_id: "{{ ha_base }}/"
+    status_code: [200]
+  register: ha_token_fresh
+  when: ha_fresh and not ansible_check_mode
+  no_log: true
+
+- name: Finish onboarding (core config, analytics, integration)
+  ansible.builtin.uri:
+    url: "{{ ha_base }}/api/onboarding/{{ item }}"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ ha_token_fresh.json.access_token }}"
+    body_format: json
+    body: "{{ {} if item != 'integration' else {'client_id': ha_base ~ '/', 'redirect_uri': ha_base ~ '/?auth_callback=1'} }}"
+    status_code: [200]
+  loop: [core_config, analytics, integration]
+  when: ha_fresh and not ansible_check_mode
+  changed_when: true
+  no_log: true
+

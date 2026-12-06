@@ -109,3 +109,21 @@ variable "admin_password" {
   default     = null
   sensitive   = true
 }
+
+variable "haos_version" {
+  description = "Home Assistant OS release used when VM 105 is created from scratch. Pinned to the live version."
+  type        = string
+  default     = "18.4"
+}
+
+variable "homeassistant_vm_id" {
+  description = "VM ID for Home Assistant OS. 105 is the live VM; change it only for a scratch test (use a Tofu workspace, see docs/infra.md)."
+  type        = number
+  default     = 105
+}
+
+variable "homeassistant_mac" {
+  description = "MAC address for the Home Assistant NIC. The live VM's MAC is reserved on the router."
+  type        = string
+  default     = "02:29:AE:FD:AB:22"
+}

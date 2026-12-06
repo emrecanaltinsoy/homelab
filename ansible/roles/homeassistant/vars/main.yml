@@ -1,0 +1,4 @@
+---
+# Home Assistant is reached over HTTP on port 80 (the HAOS front end). The onboarding API is
+# on the same address.
+ha_base: "http://{{ ansible_host }}"

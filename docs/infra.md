@@ -96,7 +96,7 @@ After that, in order:
 3. Restore the data from backup (media share, gitea, NPM, Home Assistant). The apply doesn't restore data.
 4. Do the manual steps in [Apps](apps.md#manual-steps).
 
-Home Assistant (VM 105) has no disk image in its config, so on a new host it needs a restore or a fresh install.
+Home Assistant (VM 105) is built from the HAOS image on a new host (see [Home Assistant from scratch](#home-assistant-from-scratch)). Its config comes back from a Home Assistant backup once that's set up, and until then it's a fresh install.
 
 ## Creating the media LXC from scratch
 
@@ -124,3 +124,31 @@ ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
 ## Test VM
 
 `infra/test-vm.tf` defines the Ubuntu cloud image used for servarr, and `infra/media-template.tf` the Debian 12 template used by the media, network, and gitea containers. Both are kept on `local`. The test VM from the create-path check (VM 210) was destroyed.
+
+## Home Assistant from scratch
+
+Home Assistant OS (VM 105) is created from the HAOS image, and the first run is automated. Restoring a Home Assistant backup isn't automated yet (waiting on the NAS).
+
+1. **Image (Ansible, on the PVE host).** `ansible/pve-haos.yml` downloads the release image from GitHub (`haos_version` in `ansible/roles/haos_image/vars/main.yml`), checks its SHA-256 against the GitHub release, and decompresses it to `/var/lib/vz/import/haos_ova-<version>.qcow2`. The provider can't decompress `.xz`, which is why this runs first. It skips the download when the file is there.
+
+   ```bash
+   ansible-playbook -i ansible/inventory.yml ansible/pve-haos.yml
+   ```
+
+2. **VM (Tofu).** `tofu apply` creates VM 105 from that image if it's missing (`haos_version` in `infra/variables.tf` must match step 1). On a fresh host set `fresh_host=true`. The import of the live VM is then skipped. The VM spec matches the live VM: OVMF, q35, 2 vCPU (`x86-64-v2-AES`), 4 GB RAM, 32 GB disk, `virtio` NIC at `homeassistant_mac`. USB isn't in the config (see [Apps](apps.md#manual-steps)).
+
+3. **First run (Ansible).** On a new VM, `ansible/homeassistant.yml` creates the owner from `ansible/secrets/homeassistant.env.sops` (`HA_OWNER_USERNAME`, `HA_OWNER_PASSWORD`), then finishes onboarding (core config, analytics, integration). On an existing VM it skips everything. It needs the VM's address:
+
+   ```bash
+   ansible-playbook -i ansible/inventory.yml ansible/homeassistant.yml
+   ```
+
+   The inventory address (`ansible/inventory.yml`) is the VM's DHCP reservation. On a new network, change it there first. Override it with `-e ansible_host=<address>` if needed.
+
+   The owner login is the one in the sops file. The live VM's owner is not in that file, so don't run this against VM 105 unless the file matches that owner.
+
+4. **SSH add-on (manual).** In the HA UI, install *Advanced SSH & Web Terminal* and set `ssh.authorized_keys` to your public key, `ssh.username` to `root`, and `sftp` to true. Start it. After that, `ssh root@<address>` works with your key. The add-on's install call through the Supervisor API returns an empty error even when it succeeds, so this step is manual.
+
+Tested on a scratch VM (VM 206, created by Tofu with `fresh_host=true` in a Tofu workspace, then destroyed): the image download, the Tofu create, and the onboarding all pass, and a second run changes nothing. The live VM 105 was stopped for the test and started again on Dec 6 with the new CPU type, after the plan was checked. The Tofu plan is clean.
+
+To test from scratch yourself without touching VM 105, use a Tofu workspace (`tofu workspace new ha-test`), pass `-var homeassistant_vm_id=<scratch ID> -var homeassistant_mac=<unused MAC> -var fresh_host=true`, and `tofu apply -target=proxmox_virtual_environment_vm.homeassistant`. Remove the VM with `tofu state rm` and `qm destroy <ID> --purge`, then delete the workspace.

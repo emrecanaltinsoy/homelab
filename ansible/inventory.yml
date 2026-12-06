@@ -13,3 +13,9 @@ all:
     gitea:                       # LXC 103 (Gitea). No Ansible deploy yet.
       ansible_host: 192.168.1.94
       ansible_user: "{{ admin_user }}"
+    pve:                         # Proxmox host (VM disk images for Tofu, see pve-haos.yml)
+      ansible_host: 192.168.1.114
+      ansible_user: root
+    homeassistant:               # VM 105 (Home Assistant OS). DHCP reservation on the router.
+      ansible_host: 192.168.1.149
+      ansible_user: root

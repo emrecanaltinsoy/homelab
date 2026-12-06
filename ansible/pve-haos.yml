@@ -1,0 +1,12 @@
+# Prepares the Home Assistant OS disk image on the PVE host, so Tofu can import it when it
+# creates VM 105 from scratch. Idempotent: skips the download when the image is already there.
+#   ansible-playbook -i ansible/inventory.yml ansible/pve-haos.yml
+# Run it before `tofu apply` on a new Proxmox host. The provider can't decompress .xz files,
+# so the image is downloaded and decompressed here, on the host itself.
+
+- name: Prepare the Home Assistant OS image on the Proxmox host
+  hosts: pve
+  become: false
+  gather_facts: false
+  roles:
+    - haos_image

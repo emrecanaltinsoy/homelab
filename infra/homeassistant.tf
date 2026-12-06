@@ -1,8 +1,6 @@
-# Home Assistant OS (VM 105): OVMF VM. The USB passthrough (usb0) needs root@pam, so the
-# token can't manage it.
 resource "proxmox_virtual_environment_vm" "homeassistant" {
   node_name = var.pve_node
-  vm_id     = 105
+  vm_id     = var.homeassistant_vm_id
   name      = "homeassistant"
   on_boot   = true
   started   = true
@@ -13,6 +11,7 @@ resource "proxmox_virtual_environment_vm" "homeassistant" {
 
   cpu {
     cores = 2
+    type  = "x86-64-v2-AES" # matches the community script default
   }
 
   memory {
@@ -35,6 +34,9 @@ resource "proxmox_virtual_environment_vm" "homeassistant" {
     size         = 32
     discard      = "on"
     ssd          = true
+    # Used only when VM 105 is created from scratch. The image is prepared on the PVE host
+    # by ansible/pve-haos.yml (the provider can't decompress .xz).
+    import_from  = "local:import/haos_ova-${var.haos_version}.qcow2"
   }
 
   scsi_hardware = "virtio-scsi-pci"
@@ -42,7 +44,7 @@ resource "proxmox_virtual_environment_vm" "homeassistant" {
   network_device {
     bridge      = var.bridge
     model       = "virtio"
-    mac_address = "02:29:AE:FD:AB:22"
+    mac_address = var.homeassistant_mac
   }
 
   agent {
