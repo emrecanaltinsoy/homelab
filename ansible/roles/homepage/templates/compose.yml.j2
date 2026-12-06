@@ -1,0 +1,13 @@
+# Managed by ansible/roles/homepage. Version and port come from roles/homepage/vars/main.yml.
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v{{ homepage_version }}
+    container_name: homepage
+    restart: unless-stopped
+    ports:
+      - "{{ homepage_port }}:3000"
+    volumes:
+      - ./config:/app/config
+    # No Docker socket: the dashboard doesn't use Docker widgets (see docs/apps.md).
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: localhost:{{ homepage_port }},{{ ansible_host }}:{{ homepage_port }}

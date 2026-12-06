@@ -6,13 +6,13 @@ Use this when moving to a new network, a new Proxmox node, or a new machine. Eac
 
 | What | Where | Current value | Notes |
 |------|-------|---------------|-------|
-| Host IPs | `ansible/inventory.yml` | servarr `192.168.1.130`, media `192.168.1.129` | The router reserves these for the MACs below. |
+| Host IPs | `ansible/inventory.yml` | servarr `192.168.1.130`, media `192.168.1.129`, network `192.168.1.116`, gitea `192.168.1.94`, homeassistant `192.168.1.149`, homepage `192.168.1.117`, PVE `192.168.1.114` | The router reserves these for the MACs below. The homepage address is whatever DHCP gave the container (see [Homepage](apps.md#homepage-lxc-107)). |
 | Admin user name and SSH key | `ansible/group_vars/all.yml` (`admin_user`), `infra/variables.tf` (`admin_user`) | `emrecan`, `~/.ssh/id_ed25519.pub` | Keep the two `admin_user` values equal. Run `ssh-copy-id` for each host first. |
 | LAN allowed to use Samba | `ansible/group_vars/all.yml` | `192.168.1.0/24` | |
 | Samba share and mount | `ansible/group_vars/all.yml` | share `data`, mount `/data` | UID/GID 1000 must match the owner of the share. |
 | Samba password | `ansible/secrets/smb.env.sops` | sops | |
 | Proxmox node, bridge, storages | `infra/variables.tf` | node `pve`, bridge `vmbr0`, `local-lvm`, `vault`, `vault-backups` | Defaults match this host. |
-| VM and container IDs, MACs | `infra/variables.tf`, `infra/{media,network,gitea,servarr,homeassistant}.tf` | servarr 104 (`BC:24:11:83:2B:A4`), media 100 (`BC:24:11:33:9C:59`), network 101 (`BC:24:11:75:99:D3`), gitea 103 (`BC:24:11:E9:BD:42`), homeassistant 105 (`02:29:AE:FD:AB:22`) | A new MAC means a new DHCP reservation. Guests 101, 103, 105 are in `infra/guests.tf`. |
+| VM and container IDs, MACs | `infra/variables.tf`, `infra/{media,network,gitea,servarr,homeassistant,homepage}.tf` | servarr 104 (`BC:24:11:83:2B:A4`), media 100 (`BC:24:11:33:9C:59`), network 101 (`BC:24:11:75:99:D3`), gitea 103 (`BC:24:11:E9:BD:42`), homeassistant 105 (`02:29:AE:FD:AB:22`), homepage 107 (`BC:24:11:5A:0C:07`) | A new MAC means a new DHCP reservation. Guests 101, 103, 105 are in `infra/guests.tf`. |
 | Fresh host | `infra/variables.tf` (`fresh_host`) | `false` | Set `true` on a new node. Skips live-only imports and creates new data volumes on `vault`. See [Proxmox](infra.md#fresh-host). |
 | Backup target | `infra/variables.tf`, `infra/backups.tf` | `/vault/backups`, guests 100, 101, 103, 104, 105 | Guest IDs are in `backups.tf`. |
 | Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node with the `TofuHomelab` role (see [Proxmox](infra.md#the-api-token)). |
@@ -58,6 +58,8 @@ export PVE_HOST=root@<node-ip> NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST
 | 15 | `15_deploy_site.sh` | Workstation (Ansible) | Deploy all services (`site.yml`, asks for sudo) |
 | 16 | `16_set_qbittorrent_password.sh` | Workstation | Set the qBittorrent password (`SERVARR=emrecan@<servarr-ip>`) |
 | 17 | `17_wire_arr_apps.sh` | Workstation (Ansible) | Wire the arr apps through their APIs |
+| 18 | `18_bootstrap_homepage.sh` | Workstation (Ansible) | Bootstrap the homepage container (admin user) |
+| 19 | `19_deploy_homepage.sh` | Workstation (Ansible) | Install Homepage and its config. Run last, after the services |
 
 Steps 4, 11, 12 to 14 need their hosts in `ansible/inventory.yml` (the `pve` and `homeassistant` addresses, and the containers), and the addresses must match the router reservations. The new guests must be running for steps 11 to 14.
 

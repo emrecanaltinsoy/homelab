@@ -1,0 +1,20 @@
+# Managed by ansible/roles/homepage. Edit the lists in roles/homepage/vars/main.yml instead.
+{% for group in homepage_services %}
+- {{ group.group }}:
+{% for svc in group.entries %}
+    - {{ svc.name }}:
+        href: http://{{ hostvars[svc.host].ansible_host }}:{{ svc.port }}
+        description: {{ svc.description }}
+        icon: {{ svc.icon }}
+        siteMonitor: http://{{ hostvars[svc.host].ansible_host }}:{{ svc.port }}{{ svc.check | default('') }}
+{% endfor %}
+{% endfor %}
+- Machines:
+{% for m in homepage_machines %}
+    - {{ m.name }}:
+        description: "{{ m.kind }}{% if m.id != '-' %} (ID {{ m.id }}){% endif %}, {{ m.host }}"
+        icon: mdi-server
+{% if m.href %}
+        href: {{ m.href }}
+{% endif %}
+{% endfor %}

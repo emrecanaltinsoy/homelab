@@ -130,6 +130,21 @@ NPM uses one Cloudflare API token to prove domain ownership for the wildcard cer
 
 Never paste the token into chats or logs. NPM's debug log can print the credentials it reads, so keep the logs private.
 
+## Homepage (LXC 107)
+
+Dashboard for the homelab: every machine (with its VM or container ID and address) and every web UI. It runs the official Homepage Docker image in an unprivileged Debian 12 LXC. Tofu creates the container (`infra/homepage.tf`, MAC `BC:24:11:5A:0C:07`, `nesting` on for Docker), and `ansible/homepage.yml` installs Docker and starts the stack from `/opt/homepage/compose.yml`.
+
+- **Address:** `192.168.1.117`, whatever DHCP gave the container. Reserve it on the router for that MAC so it stays the same. Change `ansible/inventory.yml` if it moves.
+- **Version:** Homepage `2.9.1`, pinned as `homepage_version` in `ansible/roles/homepage/vars/main.yml` (image `ghcr.io/gethomepage/homepage:v2.9.1`). Upgrading means changing the version and re-running the playbook, which pulls the new image.
+- **Config:** `services.yaml`, `settings.yaml`, and `widgets.yaml` under `/opt/homepage/config`, written by Ansible on every run. Edit the lists in `roles/homepage/vars/main.yml`, not the files on the host.
+- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, media 100, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory.yml`.
+- **Services:** web UIs on servarr, network, gitea, and Home Assistant. Each entry's status badge comes from `siteMonitor`, which must be a full URL. Plex is checked at `/identity` and the arr apps at `/ping`, because their front pages need a login and would show as errors. Tautulli is left out because it stays off (see [Deploy](deploy.md#tautulli)).
+- **Troubleshooting:** a red ERROR badge means the check failed, not necessarily that the service is down. Test the check from the Homepage container with `docker exec homepage node -e` and `fetch('http://localhost:3000/api/siteMonitor?groupName=<group>&serviceName=<name>')`. Set `LOG_LEVEL: debug` in the compose file to see the reason in the logs.
+- **Access:** `http://192.168.1.117:3000`. The allowed hosts are set in the compose file, so the address you use must be in that list.
+- **Docker socket:** not mounted. The dashboard doesn't use Docker widgets. Adding the socket would give the container root-level access to the host.
+- **Not in the dashboard:** the Proxmox stats widget needs an API token, so it's left out. Add it later with a read-only token in sops.
+- **Backups:** not in the nightly job. The config is in git, and the container can be rebuilt with the scripts.
+
 ## Tested versions
 
 Images use `latest`, so a fresh pull can move. These are the versions we've seen and tested:

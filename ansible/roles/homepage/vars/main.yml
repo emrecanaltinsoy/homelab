@@ -1,0 +1,41 @@
+---
+# Homepage dashboard, run from the official Docker image. Pin the version here. Change it, then
+# re-run the playbook. Release notes: https://github.com/gethomepage/homepage/releases
+homepage_version: "2.9.1"
+homepage_dir: /opt/homepage          # compose project and config (config/ is bind-mounted)
+homepage_port: 3000                  # published on the host
+
+# Machines from the homelab. Addresses come from ansible/inventory.yml, so they stay in one place.
+# VM and container IDs are the Proxmox IDs (Tofu, infra/*.tf).
+homepage_machines:
+  - { name: "Proxmox (pve)", kind: "PVE node", id: "-", host: "192.168.1.114", href: "https://192.168.1.114:8006" }
+  - { name: "servarr", kind: "VM 104", id: 104, host: "{{ hostvars['servarr'].ansible_host }}", href: "" }
+  - { name: "media", kind: "LXC 100", id: 100, host: "{{ hostvars['media'].ansible_host }}", href: "" }
+  - { name: "network", kind: "LXC 101", id: 101, host: "{{ hostvars['network'].ansible_host }}", href: "http://{{ hostvars['network'].ansible_host }}:81" }
+  - { name: "gitea", kind: "LXC 103", id: 103, host: "{{ hostvars['gitea'].ansible_host }}", href: "http://{{ hostvars['gitea'].ansible_host }}:3000" }
+  - { name: "homeassistant", kind: "VM 105", id: 105, host: "{{ hostvars['homeassistant'].ansible_host }}", href: "http://{{ hostvars['homeassistant'].ansible_host }}:8123" }
+  - { name: "homepage", kind: "LXC 107", id: 107, host: "{{ ansible_host }}", href: "http://{{ ansible_host }}:{{ homepage_port }}" }
+
+# Web UIs. "host" is the inventory name of the machine that runs the service; the link uses its
+# address (ports from media/*/compose.yml and ansible/roles/*).
+homepage_services:
+  - group: Media
+    entries:
+      - { name: Jellyfin, host: servarr, port: 8096, icon: jellyfin.png, description: "Movies, shows, music" }
+      - { name: Plex, host: servarr, port: 32400, check: /identity, icon: plex.png, description: "Media server" }
+      - { name: Seerr, host: servarr, port: 5055, icon: overseerr.png, description: "Requests" }
+  - group: Downloads and arr
+    entries:
+      - { name: qBittorrent, host: servarr, port: 8080, icon: qbittorrent.png, description: "Torrent client" }
+      - { name: Prowlarr, host: servarr, port: 9696, check: /ping, icon: prowlarr.png, description: "Indexers" }
+      - { name: Sonarr, host: servarr, port: 8989, check: /ping, icon: sonarr.png, description: "Shows" }
+      - { name: Radarr, host: servarr, port: 7878, check: /ping, icon: radarr.png, description: "Movies" }
+      - { name: Lidarr, host: servarr, port: 8686, check: /ping, icon: lidarr.png, description: "Music" }
+      - { name: Bazarr, host: servarr, port: 6767, icon: bazarr.png, description: "Subtitles" }
+  - group: Infrastructure
+    entries:
+      - { name: Pulse, host: servarr, port: 7655, icon: pulse.png, description: "Monitoring" }
+      - { name: Hermes, host: servarr, port: 9119, icon: mdi-robot, description: "Hermes dashboard" }
+      - { name: Nginx Proxy Manager, host: network, port: 81, icon: nginx-proxy-manager.png, description: "Reverse proxy" }
+      - { name: Gitea, host: gitea, port: 3000, icon: gitea.png, description: "Git server" }
+      - { name: Home Assistant, host: homeassistant, port: 8123, icon: home-assistant.png, description: "Home automation" }

@@ -9,7 +9,7 @@
 # Live containers already have the admin user and closed root login, so don't run it on them.
 
 - name: Bootstrap a fresh LXC (admin user)
-  hosts: media:network:gitea
+  hosts: media:network:gitea:homepage
   become: false
   gather_facts: false
   pre_tasks:

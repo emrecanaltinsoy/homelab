@@ -1,0 +1,8 @@
+# Homepage dashboard (LXC 107). Lists every machine and web UI from the inventory and the
+# role's vars. Run after the services are deployed, so their addresses are final.
+#   ansible-playbook -i ansible/inventory.yml ansible/homepage.yml -K
+- name: Deploy Homepage on the homepage LXC
+  hosts: homepage
+  become: true
+  roles:
+    - homepage
