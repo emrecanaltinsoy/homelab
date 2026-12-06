@@ -32,85 +32,39 @@ After changing values, check with `ansible-playbook ... --check --diff -K` and `
 
 ## Order for a new host
 
-Placeholders are in `<angle brackets>`. Examples in parentheses assume the new node is `pve2` with a ZFS pool named `tank`. Run the commands in order. Each step depends on the one before.
-
-**On the new Proxmox node (root shell)**
+The steps are scripts in `scripts/fresh-host/`, numbered in the order to run, starting with step 0. Each script does one step and is safe to re-run. Run them from the repo root, and set the variables for the new node first:
 
 ```bash
-# 1. Backup dataset (the backup storage in infra/storage.tf expects vault/backups; use your pool, e.g. tank/backups, and match backup_path)
-zfs create <pool>/backups
-
-# 2. API user and token for Tofu (see infra.md, "The API token", for the full list)
-pveum user add tofu@pve --comment "OpenTofu IaC"
-pveum aclmod / -user tofu@pve -role PVEVMAdmin
-pveum aclmod / -user tofu@pve -role PVEDatastoreAdmin
-pveum aclmod / -user tofu@pve -role PVESDNUser
-pveum role add TofuHomelab -privs "VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Monitor VM.PowerMgmt Datastore.Allocate Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit SDN.Use SDN.Audit Sys.Audit Sys.Modify"
-pveum aclmod / -token "tofu@pve!iac" -role TofuHomelab
-pveum user token add tofu@pve iac --privsep 1 --comment "homelab"   # prints the secret once
+export PVE_HOST=root@<node-ip> NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST=true
 ```
 
-**On your workstation**
+| Step | Script | Where | What it does |
+|------|--------|-------|--------------|
+| 0 | `00_check_prerequisites.sh` | Workstation | Check the tools (tofu, ansible, sops, ssh, curl, openssl), the SSH and age keys, and the repo secret files. Installs nothing |
+| 1 | `01_pve_backup_dataset.sh` | PVE host | Create the ZFS dataset for the backup storage (`vault/backups` by default, `BACKUP_DATASET` to change) |
+| 2 | `02_pve_tofu_token.sh` | PVE host | Create the Tofu user, role and API token. Put the printed token in `infra/.env.sops` |
+| 3 | `03_check_workstation.sh` | Workstation | Check the age key, SSH to the node, and the secret names |
+| 4 | `04_pve_haos_image.sh` | PVE host (Ansible) | Download and check the Home Assistant OS image |
+| 5 | `05_tofu_init.sh` | Workstation | `tofu init` |
+| 6 | `06_tofu_workspace.sh` | Workstation | Select or create the node's Tofu workspace |
+| 7 | `07_tofu_plan.sh` | Workstation | Show the plan. Check it before the next step |
+| 8 | `08_tofu_apply.sh` | Workstation | Create containers, servarr, Home Assistant, storages, backup job. Downloads the cloud image and template |
+| 9 | `09_backup_tofu_state.sh` | Workstation | Copy the Tofu state outside the repo |
+| 10 | `10_manual_proxmox_ui.sh` | Proxmox UI | Pause for the manual steps: iGPU and USB passthrough, and any restore from backup |
+| 11 | `11_homeassistant_onboard.sh` | Workstation (Ansible) | Home Assistant onboarding on the new VM |
+| 12 | `12_bootstrap_media.sh` | Workstation (Ansible) | Bootstrap the media container (admin user) |
+| 13 | `13_bootstrap_network.sh` | Workstation (Ansible) | Bootstrap the network container |
+| 14 | `14_bootstrap_gitea.sh` | Workstation (Ansible) | Bootstrap the gitea container |
+| 15 | `15_deploy_site.sh` | Workstation (Ansible) | Deploy all services (`site.yml`, asks for sudo) |
+| 16 | `16_set_qbittorrent_password.sh` | Workstation | Set the qBittorrent password (`SERVARR=emrecan@<servarr-ip>`) |
+| 17 | `17_wire_arr_apps.sh` | Workstation (Ansible) | Wire the arr apps through their APIs |
 
-```bash
-cd ~/Projects/homelab
-export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+Steps 4, 11, 12 to 14 need their hosts in `ansible/inventory.yml` (the `pve` and `homeassistant` addresses, and the containers), and the addresses must match the router reservations. The new guests must be running for steps 11 to 14.
 
-# 3. Put the endpoint, token, and admin password in infra/.env.sops (sops edits in place)
-sops --input-type dotenv --output-type dotenv infra/.env.sops
-#   PROXMOX_VE_ENDPOINT=https://<node-ip>:8006/
-#   PROXMOX_VE_API_TOKEN=tofu@pve!iac=<secret>
-#   TF_VAR_admin_password=<admin password>
-
-# 4. Load the env (see infra.md, "Running it"), then use a separate state for this node
-set -a; source <(sops --decrypt --input-type dotenv --output-type dotenv infra/.env.sops); set +a
-tofu -chdir=infra workspace new <node-name>
-tofu -chdir=infra workspace select <node-name>
-
-# 5. Check the plan. Set the node name, and any storages or bridges that differ, in infra/variables.tf or with -var.
-tofu -chdir=infra plan -var 'pve_node=<node-name>' -var 'fresh_host=true'
-
-# 6. Create what's missing: containers from the template, servarr from the cloud image, storages, and the backup job
-tofu -chdir=infra apply -var 'pve_node=<node-name>' -var 'fresh_host=true'
-
-# 7. Save this node's state outside the repo
-scripts/backup-tofu-state.sh
-```
-
-**Manual, in the Proxmox UI (as root@pam)**
-
-8. **Servarr (VM 104):** Hardware, Add, PCI Device, `0000:00:02`. Then start it.
-9. **Home Assistant (VM 105):** Hardware, Add, USB Device, `10c4:ea60`. The VM comes from Tofu and the HAOS image, then the first run and the SSH add-on are set up as in [Home Assistant from scratch](infra.md#home-assistant-from-scratch).
-
-**Users on the new containers**
-
-10. Update the `ansible_host` values in `ansible/inventory.yml` if the new node uses different addresses. Then bootstrap each new container (the root key comes from Tofu):
-    ```bash
-    ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root --limit media
-    ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root --limit network
-    ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root --limit gitea
-    ```
-
-**Services**
-
-11. Deploy servarr, Samba on media, and NPM on network. NPM's Cloudflare token comes from sops (`CLOUDFLARE_API_TOKEN`), so no manual step. It asks for the sudo password:
-    ```bash
-    ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
-    ```
-12. Restore the data from backup. It isn't automated: the media share, gitea's repositories and database, the NPM database, and Home Assistant. Gitea's `site.yml` play installs it fresh if the data isn't restored.
-13. Set the qBittorrent password. On a fresh install, the temporary one is in its logs:
-    ```bash
-    SERVARR=emrecan@<servarr-ip> scripts/set-qbittorrent-password.py
-    ```
-14. Wire the arr apps:
-    ```bash
-    ansible-playbook -i ansible/inventory.yml ansible/site.yml --limit servarr -e wire_apps=true -K
-    ```
-15. Do the manual steps in [Apps](apps.md#manual-steps).
+After step 17, the SSH add-on for Home Assistant is still manual (see [Home Assistant from scratch](infra.md#home-assistant-from-scratch)).
 
 **Caveats**
-- The `fresh_host` path hasn't run end to end on a new node. Expect at least one fix on the first run.
-- Each host's router reservation has to match `ansible/inventory.yml`, or the addresses won't line up.
+- The fresh-host path hasn't run end to end on a new node. Expect at least one fix on the first run.
 - The live node's addresses and MACs are in `infra/variables.tf` and `ansible/inventory.yml`. A new node on the same network needs different ones, or the live hosts must be off.
 
 ## Rebuild test
