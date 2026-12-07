@@ -23,6 +23,15 @@
     gitea_admin_email: "{{ (gitea_env.stdout | regex_findall('(?m)^GITEA_ADMIN_EMAIL=(.*)$')) | first | default('') }}"
   no_log: true
 
+# Ansible runs tasks as the gitea user with become_user. It needs setfacl for that, from the acl
+# package. Without it the become_user tasks fail on a fresh container.
+- name: Install acl (Ansible needs setfacl to run tasks as the gitea user)
+  ansible.builtin.apt:
+    name: acl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
 - name: Check for the Gitea binary
   ansible.builtin.stat:
     path: "{{ gitea_bin }}"

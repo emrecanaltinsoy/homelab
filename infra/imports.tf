@@ -22,7 +22,7 @@ import {
 import {
   for_each = var.fresh_host ? toset([]) : toset(["live"])
   to       = proxmox_backup_job.nightly
-  id       = "backup-51df4dcc-9a3c-4c82-8c3e-88d7e0859124"
+  id       = var.backup_job_id
 }
 
 # Home Assistant OS VM (live VM 105). Skipped on a fresh host, where the VM is created from

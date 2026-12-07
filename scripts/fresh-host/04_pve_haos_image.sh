@@ -3,4 +3,4 @@
 # into the import storage. Skips the download if the image is already there.
 source "$(dirname "$0")/lib.sh"
 cd "$REPO"
-ansible-playbook -i ansible/inventory.yml ansible/pve-haos.yml
+ansible-playbook -i "$REPO/ansible/inventory/$NODE.yml" ansible/pve-haos.yml

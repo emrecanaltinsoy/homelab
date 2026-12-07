@@ -23,7 +23,7 @@ On a fresh install, the `arr_keys` role writes each app's `config.xml` (and Baza
 The wiring connects the apps through their APIs. It's off by default, so the live servarr isn't changed. Run it on a rebuild with:
 
 ```bash
-ansible-playbook -i ansible/inventory.yml ansible/site.yml -e wire_apps=true
+ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -e wire_apps=true
 ```
 
 It adds:
@@ -54,9 +54,9 @@ It stops before changing anything if the login fails. Run it on a rebuild before
 
 ## Rebuild order
 
-1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory.yml ansible/site.yml -K`.
+1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K`.
 2. Set the qBittorrent password with `scripts/set-qbittorrent-password.py`.
-3. Wire the apps: `ansible-playbook -i ansible/inventory.yml ansible/site.yml -e wire_apps=true`.
+3. Wire the apps: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -e wire_apps=true`.
 4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun.
 5. Do the manual steps below.
 
@@ -78,35 +78,35 @@ The `gitea` role (`ansible/roles/gitea`) manages it, and creates only what's mis
 
 Nginx Proxy Manager runs here from `network/compose.yml`, deployed by the `network` role to `/docker/network`. Its data is in `/docker/network/data` and `/docker/network/letsencrypt`, and it's never overwritten by the role. Portainer is in the same compose file behind the `portainer` profile, so it's off by default.
 
-The LXC was created before Tofu's bootstrap, and root can't log in over SSH. So the admin user is created by hand once, from the PVE shell (`ssh root@192.168.1.114`):
+The LXC was created before Tofu's bootstrap, and root can't log in over SSH. So the admin user is created by hand once, from the PVE shell (`ssh root@<pve-ip>`):
 
 ```bash
 pct exec 101 -- bash -c 'apt-get update -qq && apt-get install -y -qq sudo python3 ca-certificates && (id -u emrecan >/dev/null 2>&1 || useradd -m -u 1000 -U -s /bin/bash emrecan) && usermod -aG sudo,docker emrecan'
-cat ~/.ssh/id_ed25519.pub | ssh root@192.168.1.114 'pct exec 101 -- bash -c "install -d -m 700 -o 1000 -g 1000 /home/emrecan/.ssh && cat >> /home/emrecan/.ssh/authorized_keys && chown 1000:1000 /home/emrecan/.ssh/authorized_keys && chmod 600 /home/emrecan/.ssh/authorized_keys"'
+cat ~/.ssh/id_ed25519.pub | ssh root@<pve-ip> 'pct exec 101 -- bash -c "install -d -m 700 -o 1000 -g 1000 /home/emrecan/.ssh && cat >> /home/emrecan/.ssh/authorized_keys && chown 1000:1000 /home/emrecan/.ssh/authorized_keys && chmod 600 /home/emrecan/.ssh/authorized_keys"'
 pct exec 101 -- passwd emrecan   # type the admin password (from sops), not the chat
 ```
 
-Then check: `ssh emrecan@192.168.1.116 id`.
+Then check: `ssh emrecan@<network-ip> id`.
 
-**Gitea (103, `192.168.1.94`)** was set up the same way, with `103` in place of `101` and the address above. Its user has sudo but no `docker` group, because gitea doesn't run Docker. Check with `ssh emrecan@192.168.1.94 'id && sudo -v && echo sudo-ok'`.
+**Gitea (103, `<gitea-ip>`)** was set up the same way, with `103` in place of `101` and the address above. Its user has sudo but no `docker` group, because gitea doesn't run Docker. Check with `ssh emrecan@<gitea-ip> 'id && sudo -v && echo sudo-ok'`.
 
 **Cut-over from the old setup** (the NPM container is `proxy-nginx-proxy-manager-1`, managed from Portainer at `/data/compose/1`). Expect a short outage on ports 80, 81, and 443:
 
 ```bash
 # 1. Stop the old stack so the database isn't copied while it's writing.
-ssh root@192.168.1.114 'pct exec 101 -- docker stop proxy-nginx-proxy-manager-1 portainer'
+ssh root@<pve-ip> 'pct exec 101 -- docker stop proxy-nginx-proxy-manager-1 portainer'
 # 2. Copy the data, keeping the originals in /data/compose/1 as a backup.
-ssh root@192.168.1.114 'pct exec 101 -- bash -c "mkdir -p /docker/network && cp -a /data/compose/1/data /data/compose/1/letsencrypt /docker/network/"'
+ssh root@<pve-ip> 'pct exec 101 -- bash -c "mkdir -p /docker/network && cp -a /data/compose/1/data /data/compose/1/letsencrypt /docker/network/"'
 # 3. Deploy from the repo (in a real terminal, -K for sudo).
-ansible-playbook -i ansible/inventory.yml ansible/site.yml --limit network -K
+ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --limit network -K
 ```
 
-Check the admin UI at `http://192.168.1.116:81`, that the proxy hosts and certificates are there, and that a public site still answers.
+Check the admin UI at `http://<network-ip>:81`, that the proxy hosts and certificates are there, and that a public site still answers.
 
 **Rollback** (if the new stack misbehaves):
 
 ```bash
-ssh root@192.168.1.114 'pct exec 101 -- bash -c "cd /docker/network && docker compose down && docker start proxy-nginx-proxy-manager-1"'
+ssh root@<pve-ip> 'pct exec 101 -- bash -c "cd /docker/network && docker compose down && docker start proxy-nginx-proxy-manager-1"'
 ```
 
 **After it works:** remove the old containers with `docker rm portainer proxy-nginx-proxy-manager-1` (the `portainer_data` volume stays). Keep `/data/compose/1` for a while as a backup.
@@ -123,24 +123,24 @@ NPM uses one Cloudflare API token to prove domain ownership for the wildcard cer
    ```
 3. Apply it to the network LXC (in a terminal, it asks for the sudo password):
    ```bash
-   ansible-playbook -i ansible/inventory.yml ansible/site.yml --limit network -K
+   ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --limit network -K
    ```
-4. Test a renewal without issuing a certificate: `ssh emrecan@192.168.1.116 'sudo docker exec nginx-proxy-manager certbot renew --dry-run --cert-name npm-1'`. It can take a few minutes, because certbot waits a random delay and then for DNS to propagate. It should end with `Congratulations, all simulated renewals succeeded`.
+4. Test a renewal without issuing a certificate: `ssh emrecan@<network-ip> 'sudo docker exec nginx-proxy-manager certbot renew --dry-run --cert-name npm-1'`. It can take a few minutes, because certbot waits a random delay and then for DNS to propagate. It should end with `Congratulations, all simulated renewals succeeded`.
 5. Revoke the old token in Cloudflare.
 
 Never paste the token into chats or logs. NPM's debug log can print the credentials it reads, so keep the logs private.
 
 ## Homepage (LXC 107)
 
-Dashboard for the homelab: every machine (with its VM or container ID and address) and every web UI. It runs the official Homepage Docker image in an unprivileged Debian 12 LXC. Tofu creates the container (`infra/homepage.tf`, MAC `BC:24:11:5A:0C:07`, `nesting` on for Docker), and `ansible/homepage.yml` installs Docker and starts the stack from `/opt/homepage/compose.yml`.
+Dashboard for the homelab: every machine (with its VM or container ID and address) and every web UI. It runs the official Homepage Docker image in an unprivileged Debian 12 LXC. Tofu creates the container (`infra/homepage.tf`, `nesting` on for Docker; PVE assigns the MAC, see the `guests` output), and `ansible/homepage.yml` installs Docker and starts the stack from `/opt/homepage/compose.yml`.
 
-- **Address:** `192.168.1.117`, whatever DHCP gave the container. Reserve it on the router for that MAC so it stays the same. Change `ansible/inventory.yml` if it moves.
+- **Address:** `<homepage-ip>`, whatever DHCP gave the container. Reserve it on the router for the MAC in the `guests` output so it stays the same. It comes from `homepage_ip` in `infra/envs/<node>.tfvars`; after changing it, run `tofu apply` and then `scripts/gen-inventory.py`.
 - **Version:** Homepage `2.9.1`, pinned as `homepage_version` in `ansible/roles/homepage/vars/main.yml` (image `ghcr.io/gethomepage/homepage:v2.9.1`). Upgrading means changing the version and re-running the playbook, which pulls the new image.
 - **Config:** `services.yaml`, `settings.yaml`, and `widgets.yaml` under `/opt/homepage/config`, written by Ansible on every run. Edit the lists in `roles/homepage/vars/main.yml`, not the files on the host.
-- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, media 100, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory.yml`.
+- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, media 100, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml`.
 - **Services:** web UIs on servarr, network, gitea, and Home Assistant. Each entry's status badge comes from `siteMonitor`, which must be a full URL. Plex is checked at `/identity` and the arr apps at `/ping`, because their front pages need a login and would show as errors. Tautulli is left out because it stays off (see [Deploy](deploy.md#tautulli)).
 - **Troubleshooting:** a red ERROR badge means the check failed, not necessarily that the service is down. Test the check from the Homepage container with `docker exec homepage node -e` and `fetch('http://localhost:3000/api/siteMonitor?groupName=<group>&serviceName=<name>')`. Set `LOG_LEVEL: debug` in the compose file to see the reason in the logs.
-- **Access:** `http://192.168.1.117:3000`. The allowed hosts are set in the compose file, so the address you use must be in that list.
+- **Access:** `http://<homepage-ip>:3000`. The allowed hosts are set in the compose file, so the address you use must be in that list.
 - **Docker socket:** not mounted. The dashboard doesn't use Docker widgets. Adding the socket would give the container root-level access to the host.
 - **Not in the dashboard:** the Proxmox stats widget needs an API token, so it's left out. Add it later with a read-only token in sops.
 - **Backups:** not in the nightly job. The config is in git, and the container can be rebuilt with the scripts.
@@ -169,4 +169,4 @@ These can't be automated yet, or need a person to sign in.
 - **Home Assistant (VM 105), SSH add-on:** install *Advanced SSH & Web Terminal* in the HA UI, set `ssh.authorized_keys` to your public key, `ssh.username` to `root`, and start it (see [Home Assistant from scratch](infra.md#home-assistant-from-scratch)). The API can't do this reliably.
 - **Home Assistant (VM 105), USB stick:** add `usb0: host=10c4:ea60` as `root@pam` in the Proxmox UI (Hardware, Add, USB Device). The token can't set it, and Tofu ignores `usb` (see `infra/homeassistant.tf`). The ID is a Silicon Labs CP210x USB-serial adapter.
 - **After a kernel upgrade:** reinstall `linux-modules-extra-$(uname -r)` on servarr and the media LXC (see [New host](new-host.md#rebuild-test)). The CIFS mount needs it.
-- **After a servarr rebuild:** the SSH host key changes. Run `ssh-keygen -R 192.168.1.130` on this machine.
+- **After a servarr rebuild:** the SSH host key changes. Run `ssh-keygen -R <servarr-ip>` on this machine.

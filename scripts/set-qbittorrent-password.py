@@ -28,8 +28,29 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SECRETS = REPO / "ansible" / "secrets" / "apps.env.sops"
-SERVARR = os.environ.get("SERVARR", "emrecan@192.168.1.130")
 AGE_KEY = os.environ.get("SOPS_AGE_KEY_FILE", str(Path.home() / ".config/sops/age/keys.txt"))
+
+
+def servarr_target():
+    """user@address of servarr. SERVARR overrides it; otherwise read the node's generated inventory."""
+    if os.environ.get("SERVARR"):
+        return os.environ["SERVARR"]
+    node = os.environ.get("NODE", "pve")
+    inventory = REPO / "ansible" / "inventory" / f"{node}.yml"
+    if not inventory.exists():
+        sys.exit(f"{inventory} not found. Run scripts/gen-inventory.py {node} after tofu apply, or set SERVARR=user@address.")
+    out = subprocess.run(
+        ["ansible-inventory", "-i", str(inventory), "--host", "servarr"],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    address = json.loads(out)["ansible_host"]
+    admin = re.search(r"^admin_user:\s*(\S+)", (REPO / "ansible" / "group_vars" / "all.yml").read_text(), re.M)
+    if not admin:
+        sys.exit("admin_user is not set in ansible/group_vars/all.yml")
+    return f"{admin.group(1)}@{address}"
+
+
+SERVARR = servarr_target()
 
 # Runs on servarr. Reads its input JSON from stdin.
 REMOTE = r'''

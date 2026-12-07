@@ -2,46 +2,54 @@
 
 Back to [README](../README.md). Previous: [Apps](apps.md).
 
+In these docs, `<pve-ip>`, `<servarr-ip>`, `<media-ip>`, `<network-ip>`, `<gitea-ip>`, `<homepage-ip>`, and `<homeassistant-ip>` are the values in the node's `infra/envs/<node>.tfvars` (the live node's values are in `infra/envs/pve.tfvars`, which is gitignored).
+
 Use this when moving to a new network, a new Proxmox node, or a new machine. Each value is set in one place, and the table says where.
 
-| What | Where | Current value | Notes |
-|------|-------|---------------|-------|
-| Host IPs | `ansible/inventory.yml` | servarr `192.168.1.130`, media `192.168.1.129`, network `192.168.1.116`, gitea `192.168.1.94`, homeassistant `192.168.1.149`, homepage `192.168.1.117`, PVE `192.168.1.114` | The router reserves these for the MACs below. The homepage address is whatever DHCP gave the container (see [Homepage](apps.md#homepage-lxc-107)). |
+| What | Where | Live value | Notes |
+|------|-------|------------|-------|
+| Node values: Proxmox address, guest IPs, backup path and job ID | `infra/envs/<node>.tfvars` (gitignored) | `infra/envs/pve.tfvars` (live node, local copy) | Copy `infra/envs/example.tfvars`. Not in git, so copy it to a new workstation by hand. |
+| Ansible inventory | `ansible/inventory/<node>.yml` (generated, gitignored) | `ansible/inventory/pve.yml` | Run `python3 scripts/gen-inventory.py <node>` after `tofu apply`. Do not edit it by hand. |
+| MACs | PVE assigns them (not in code) | `tofu -chdir=infra output guests` | Reserve each guest's IP on the router for its MAC from this output. A new MAC means a new reservation. |
 | Admin user name and SSH key | `ansible/group_vars/all.yml` (`admin_user`), `infra/variables.tf` (`admin_user`) | `emrecan`, `~/.ssh/id_ed25519.pub` | Keep the two `admin_user` values equal. Run `ssh-copy-id` for each host first. |
-| LAN allowed to use Samba | `ansible/group_vars/all.yml` | `192.168.1.0/24` | |
+| Time zone | `ansible/group_vars/all.yml` (`timezone`) | `Europe/Madrid` | Ansible sets `TZ` for the arr, Plex, and Jellyfin stacks. The `.env` files keep their own value, but it's overridden. |
+| LAN allowed to use Samba | `ansible/group_vars/all.yml` (`lan_subnet`) | `192.168.1.0/24` | |
 | Samba share and mount | `ansible/group_vars/all.yml` | share `data`, mount `/data` | UID/GID 1000 must match the owner of the share. |
 | Samba password | `ansible/secrets/smb.env.sops` | sops | |
-| Proxmox node, bridge, storages | `infra/variables.tf` | node `pve`, bridge `vmbr0`, `local-lvm`, `vault`, `vault-backups` | Defaults match this host. |
-| VM and container IDs, MACs | `infra/variables.tf`, `infra/{media,network,gitea,servarr,homeassistant,homepage}.tf` | servarr 104 (`BC:24:11:83:2B:A4`), media 100 (`BC:24:11:33:9C:59`), network 101 (`BC:24:11:75:99:D3`), gitea 103 (`BC:24:11:E9:BD:42`), homeassistant 105 (`02:29:AE:FD:AB:22`), homepage 107 (`BC:24:11:5A:0C:07`) | A new MAC means a new DHCP reservation. Guests 101, 103, 105 are in `infra/guests.tf`. |
-| Fresh host | `infra/variables.tf` (`fresh_host`) | `false` | Set `true` on a new node. Skips live-only imports and creates new data volumes on `vault`. See [Proxmox](infra.md#fresh-host). |
-| Backup target | `infra/variables.tf`, `infra/backups.tf` | `/vault/backups`, guests 100, 101, 103, 104, 105 | Guest IDs are in `backups.tf`. |
+| Gitea domain and no-reply address | `ansible/group_vars/all.yml` | `gitea.emrecanaltinsoy.com` | |
+| Proxmox node, bridge, storages, data pool | `infra/variables.tf` | node `pve`, bridge `vmbr0`, `local-lvm`, pool `vault`, `vault-backups` | Defaults match the live host. `fresh_host` and `data_pool` cover a new host. |
+| VM and container IDs, sizes | `infra/variables.tf` | servarr 104, media 100, network 101, gitea 103, homepage 107, homeassistant 105; sizes in `lxc_sizes` and `vm_sizes` | Defaults match the live host. |
+| Fresh host | `infra/envs/<node>.tfvars` or `-var fresh_host=true` | `false` | Set `true` on a new node. Skips live-only imports and creates new data volumes on `data_pool`. See [Proxmox](infra.md#fresh-host). |
+| Backup target and job | `infra/envs/<node>.tfvars` (`backup_path`, `backup_job_id`), `infra/variables.tf` (guests, schedule) | `/vault/backups`, guests 100, 101, 103, 104, 105, nightly at 03:00 | Generate a new `backup_job_id` with `uuidgen` on a new node. Step 1 creates the ZFS dataset from `backup_path`. |
 | Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node with the `TofuHomelab` role (see [Proxmox](infra.md#the-api-token)). |
-| Ubuntu cloud image | `infra/test-vm.tf` | Ubuntu 24.04 cloud image URL | Used to build servarr. |
-| Media LXC template | `infra/media-template.tf` | Debian 12 template, `debian-12-standard_12.12-1` | Used to build the media LXC. Check the version on `download.proxmox.com` before changing it. |
-| Backup pull script | `scripts/pull-backups.sh` | `root@192.168.1.114`, `/vault/backups/dump/` | Override with `PVE_HOST`, `REMOTE_DIR`, `DEST`. |
+| Ubuntu cloud image | `infra/variables.tf` (`ubuntu_image_url`) | Ubuntu 24.04 cloud image URL | Used to build servarr. |
+| Media LXC template | `infra/variables.tf` (`debian_template_url`, `debian_template_file`) | Debian 12 template, `debian-12-standard_12.12-1` | Used to build the containers. Check the version on `download.proxmox.com` before changing it. |
+| Backup pull script | `scripts/pull-backups.sh` | `pve_address` from the node's tfvars; `REMOTE_DIR` from the Tofu output `backup_path` | Override with `PVE_HOST`, `REMOTE_DIR`, `DEST`. |
 | Tofu state backup | `scripts/backup-tofu-state.sh` | `~/Backups/homelab-tofu` | Override with `DEST`. Run after every apply. |
-| Password script | `scripts/set-qbittorrent-password.py` | `emrecan@192.168.1.130` | Override with `SERVARR`. |
+| Password script | `scripts/set-qbittorrent-password.py` | servarr address from the node's inventory | Override with `SERVARR`. |
 | iGPU | VM 104 (manual) | `0000:00:02` | Add as `root@pam`; the API token can't set it. |
-| Jellyfin public URL | `media/jellyfin/.env.sops` | `http://10.0.0.121` | Set to the address clients use. |
-| Time zone, UID/GID | `.env.sops` files | `Europe/Madrid`, 1000 | Set `TZ`, `PUID`, `PGID` in each `.env`. |
-| Docker network | `media/arr/compose.yml` | `172.69.0.0/24` | Only change if it clashes with your network. |
+| Jellyfin public URL | `media/jellyfin/.env` | blank by default; the live `.env` has its address | Set it to the address clients use. Leave it blank on a new node if you don't need it. |
+| Docker network | `ARR_SUBNET_PREFIX` in `media/arr/.env.sops` | default `172.69.0` (`172.69.0.0/24`) | Only change if it clashes with your network. The first three octets are the prefix; the container IPs keep their last octet. |
 | VPN | `media/arr/.env.sops` | empty (VPN off) | Fill in WireGuard values and set `-e vpn_enabled=true`. |
 | App data paths | `ansible/roles/*/vars/main.yml` | `/docker/homelab/...`, `/docker/plex`, `/docker/jellyfin` | Only change if the data lives elsewhere. |
 
-After changing values, check with `ansible-playbook ... --check --diff -K` and `tofu -chdir=infra plan`.
+After changing values, check with `ansible-playbook ... --check --diff -K` and `tofu -chdir=infra plan -var-file=envs/<node>.tfvars`.
 
 ## Order for a new host
 
-The steps are scripts in `scripts/fresh-host/`, numbered in the order to run, starting with step 0. Each script does one step and is safe to re-run. Run them from the repo root, and set the variables for the new node first:
+The steps are scripts in `scripts/fresh-host/`, numbered in the order to run, starting with step 0. Each script does one step and is safe to re-run. Run them from the repo root. First create the node's values file, then set the variables:
 
 ```bash
-export PVE_HOST=root@<node-ip> NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST=true
+cp infra/envs/example.tfvars infra/envs/<node-name>.tfvars   # fill in the addresses and a new backup_job_id
+export NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST=true
 ```
+
+`PVE_HOST` comes from `pve_address` in that file. Set `PVE_HOST` only to override it.
 
 | Step | Script | Where | What it does |
 |------|--------|-------|--------------|
 | 0 | `00_check_prerequisites.sh` | Workstation | Check the tools (tofu, ansible, sops, ssh, curl, openssl), the SSH and age keys, and the repo secret files. Installs nothing |
-| 1 | `01_pve_backup_dataset.sh` | PVE host | Create the ZFS dataset for the backup storage (`vault/backups` by default, `BACKUP_DATASET` to change) |
+| 1 | `01_pve_backup_dataset.sh` | PVE host | Create the ZFS dataset for the backup storage (`backup_path` from the tfvars without the leading `/`; `BACKUP_DATASET` overrides) |
 | 2 | `02_pve_tofu_token.sh` | PVE host | Create the Tofu user, role and API token. Put the printed token in `infra/.env.sops` |
 | 3 | `03_check_workstation.sh` | Workstation | Check the age key, SSH to the node, and the secret names |
 | 4 | `04_pve_haos_image.sh` | PVE host (Ansible) | Download and check the Home Assistant OS image |
@@ -61,13 +69,13 @@ export PVE_HOST=root@<node-ip> NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST
 | 18 | `18_bootstrap_homepage.sh` | Workstation (Ansible) | Bootstrap the homepage container (admin user) |
 | 19 | `19_deploy_homepage.sh` | Workstation (Ansible) | Install Homepage and its config. Run last, after the services |
 
-Steps 4, 11, 12 to 14 need their hosts in `ansible/inventory.yml` (the `pve` and `homeassistant` addresses, and the containers), and the addresses must match the router reservations. The new guests must be running for steps 11 to 14.
+Steps 4, 11, 12 to 14 need the generated inventory, `ansible/inventory/<node>.yml`. Create it with `python3 scripts/gen-inventory.py <node>` after step 8 (the first `tofu apply`). The addresses come from `infra/envs/<node>.tfvars`, and they must match the router reservations for the MACs in the `guests` output. The new guests must be running for steps 11 to 14.
 
 After step 17, the SSH add-on for Home Assistant is still manual (see [Home Assistant from scratch](infra.md#home-assistant-from-scratch)).
 
 **Caveats**
 - The fresh-host path hasn't run end to end on a new node. Expect at least one fix on the first run.
-- The live node's addresses and MACs are in `infra/variables.tf` and `ansible/inventory.yml`. A new node on the same network needs different ones, or the live hosts must be off.
+- The live node's addresses are in `infra/envs/pve.tfvars` and `ansible/inventory/pve.yml` (both gitignored). A new node on the same network needs different addresses, or the live hosts must be off.
 
 ## Rebuild test
 

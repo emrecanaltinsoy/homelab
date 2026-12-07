@@ -27,7 +27,7 @@ The vault pool is on the same Proxmox host, so backups still don't protect again
 
 ## Copy archives off the host
 
-Run this from your machine. It needs SSH key access to `root@192.168.1.114`, set up once with `ssh-copy-id root@192.168.1.114`:
+Run this from your machine. It needs SSH key access to `root@<pve-ip>`, set up once with `ssh-copy-id root@<pve-ip>`:
 
 ```bash
 scripts/pull-backups.sh   # copies to ~/homelab-backups/vzdump, skips files already there
@@ -77,7 +77,7 @@ This recreates the VM and the stacks, but not the app data. In order:
 
 1. **VM:** `tofu apply` creates VM 104 from the cloud image if it's missing (see [Proxmox (OpenTofu)](infra.md#creating-servarr-from-scratch)). If the media LXC (100) is also missing, see [Creating the media LXC](infra.md#creating-the-media-lxc-from-scratch) first.
 2. **Passthrough:** add `hostpci0 = 0000:00:02` as `root@pam`.
-3. **Bootstrap and deploy:** `ansible-playbook -i ansible/inventory.yml ansible/site.yml -K`. This sets up the user, Docker, the CIFS mount, the stacks, and the arr API keys.
+3. **Bootstrap and deploy:** `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K`. This sets up the user, Docker, the CIFS mount, the stacks, and the arr API keys.
 4. **Wiring:** follow the rebuild order in [Apps](apps.md#rebuild-order).
 5. **Manual steps:** listed in [Apps](apps.md#manual-steps).
 

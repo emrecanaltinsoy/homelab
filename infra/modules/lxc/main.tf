@@ -76,6 +76,7 @@ resource "proxmox_virtual_environment_container" "this" {
       console,
       tags,
       description,
+      network_interface[0].mac_address,
     ]
   }
 }

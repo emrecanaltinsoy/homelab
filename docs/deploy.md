@@ -4,11 +4,11 @@ Back to [README](../README.md). Previous: [Setup](setup.md). Next: [Proxmox (Ope
 
 ## Running the playbook
 
-Inventory is in `ansible/inventory.yml`: `servarr` (VM 104) and `media` (LXC 100, runs Samba). Roles that need sudo (`bootstrap`, `samba`) must be run with `-K`. To run one host only, use `--limit media`:
+Inventory is in `ansible/inventory/pve.yml`: `servarr` (VM 104) and `media` (LXC 100, runs Samba). Roles that need sudo (`bootstrap`, `samba`) must be run with `-K`. To run one host only, use `--limit media`:
 
 ```bash
-ansible-playbook -i ansible/inventory.yml ansible/site.yml --check --diff -K   # preview
-ansible-playbook -i ansible/inventory.yml ansible/site.yml -K                  # apply
+ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --check --diff -K   # preview
+ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K                  # apply
 ```
 
 Plays run in this order: `bootstrap` (servarr), `pulse`, `hermes`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, `media_first_run` (fresh installs only), and `samba` (media LXC).

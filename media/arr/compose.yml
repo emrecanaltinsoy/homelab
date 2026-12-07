@@ -17,7 +17,7 @@ networks:
     name: servarrnetwork
     ipam:
       config:
-        - subnet: 172.69.0.0/24
+        - subnet: ${ARR_SUBNET_PREFIX:-172.69.0}.0/24
 
 services:
   # qBittorrent #
@@ -42,7 +42,7 @@ services:
       - 6881:6881
     networks:
       servarrnetwork:
-        ipv4_address: 172.69.0.10
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.10
     healthcheck:
       test: ping -c 1 www.google.com || exit 1
       interval: 60s
@@ -85,7 +85,7 @@ services:
       - 9696:9696
     networks:
       servarrnetwork:
-        ipv4_address: 172.69.0.12
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.12
 
   # Sonarr #
   # Sonarr is a PVR for Usenet and BitTorrent users.
@@ -105,7 +105,7 @@ services:
       - 8989:8989
     networks:
       servarrnetwork:
-        ipv4_address: 172.69.0.3
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.3
 
   # Radarr #
   # Radarr is a movie collection manager for Usenet and BitTorrent users.
@@ -125,7 +125,7 @@ services:
       - 7878:7878
     networks:
       servarrnetwork:
-        ipv4_address: 172.69.0.4
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.4
 
   # Lidarr #
   # Lidarr is a music collection manager for Usenet and BitTorrent users.
@@ -145,7 +145,7 @@ services:
       - 8686:8686
     networks:
       servarrnetwork:
-        ipv4_address: 172.69.0.5
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.5
 
   # Bazarr #
   # Bazarr is a companion application to Sonarr and Radarr that manages and downloads subtitles for your media.
@@ -165,7 +165,7 @@ services:
       - 6767:6767
     networks:
       servarrnetwork:
-        ipv4_address: 172.69.0.6
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.6
 
   ### FlareSolverr ###
   # FlareSolverr is a proxy that can be used to bypass Cloudflare's anti-bot protection.
@@ -186,7 +186,7 @@ services:
     restart: unless-stopped
     networks:
       servarrnetwork:
-        ipv4_address: 172.69.0.7
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.7
 
   # Newer additions to this stack feel. Remove the '#' to add the service.
   #
@@ -203,7 +203,7 @@ services:
   #      - /data/youtube:/youtube
   #    networks:
   #      servarrnetwork:
-  #        ipv4_address: 172.69.0.8
+  #        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.8
   #    restart: unless-stopped
   #
 
@@ -222,5 +222,5 @@ services:
       - 5055:5055
     networks:
       servarrnetwork:
-        ipv4_address: 172.69.0.9
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.9
     restart: unless-stopped

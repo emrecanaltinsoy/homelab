@@ -1,4 +1,4 @@
-# Inputs for one LXC container. Values for each container live in infra/guests.tf (or media.tf).
+# Inputs for one LXC container. Each container has its own file (media.tf, network.tf, ...) with the values for that machine.
 
 variable "node_name" {
   description = "Proxmox node name."
@@ -88,8 +88,9 @@ variable "bridge" {
 }
 
 variable "mac_address" {
-  description = "MAC address of the NIC. The router reserves the IP for it."
+  description = "MAC address of the NIC. Leave null: PVE assigns one on creation (read it from the guests output). Changes after creation are ignored."
   type        = string
+  default     = null
 }
 
 variable "firewall" {

@@ -7,3 +7,8 @@
 
 # Local plans (not committed)
 plans/
+
+# Per-node values (IPs, backup job ID) and the Ansible inventory generated from them
+infra/envs/*.tfvars
+!infra/envs/example.tfvars
+ansible/inventory/*.yml

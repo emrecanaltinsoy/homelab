@@ -10,6 +10,4 @@ gitea_data_dir: "{{ gitea_home }}/data"
 gitea_config: /etc/gitea/app.ini
 # Repositories live on the vault volume mounted at /gitea (backed up with the container).
 gitea_repo_root: /gitea/repositories
-gitea_domain: gitea.emrecanaltinsoy.com
-gitea_no_reply_address: emrecanaltinsoy@gmail.com
 gitea_http_port: 3000

@@ -16,12 +16,12 @@ resource "proxmox_virtual_environment_vm" "servarr" {
   }
 
   cpu {
-    cores = 4
+    cores = var.vm_sizes.servarr.cores
     type  = "x86-64-v2-AES"
   }
 
   memory {
-    dedicated = 8192
+    dedicated = var.vm_sizes.servarr.memory
   }
 
   bios = "seabios" # live VM has no bios line in qm config, so it boots with SeaBIOS
@@ -36,19 +36,18 @@ resource "proxmox_virtual_environment_vm" "servarr" {
   disk {
     datastore_id = var.vm_storage
     interface    = "scsi0"
-    size         = 50
+    size         = var.vm_sizes.servarr.disk_size
     iothread     = true
     # Used only when VM 104 is created from scratch (cloud image, resized to 50G).
-    import_from  = proxmox_download_file.noble_cloud_image.id
+    import_from = proxmox_download_file.noble_cloud_image.id
   }
 
   scsi_hardware = "virtio-scsi-single"
 
   network_device {
-    bridge      = var.bridge
-    model       = "virtio"
-    mac_address = var.servarr_mac
-    firewall    = true
+    bridge   = var.bridge
+    model    = "virtio"
+    firewall = true
   }
 
   operating_system {
@@ -76,6 +75,7 @@ resource "proxmox_virtual_environment_vm" "servarr" {
     ignore_changes = [
       hostpci,
       tags,
+      network_device[0].mac_address,
       initialization,
       disk[0].import_from,
     ]

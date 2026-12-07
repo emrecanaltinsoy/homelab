@@ -3,22 +3,22 @@
 module "homepage" {
   source = "./modules/lxc"
 
-  node_name     = var.pve_node
-  vm_id         = 107
-  hostname      = "homepage"
-  unprivileged  = true
-  nesting       = true # Docker inside the container
-  cores         = 2
-  memory        = 2048
-  swap          = 512
-  startup_order = 6
+  node_name        = var.pve_node
+  vm_id            = var.homepage_ct_id
+  hostname         = "homepage"
+  unprivileged     = true
+  nesting          = true # Docker inside the container
+  cores            = var.lxc_sizes.homepage.cores
+  memory           = var.lxc_sizes.homepage.memory
+  swap             = var.lxc_sizes.homepage.swap
+  startup_order    = 6
+  template_file_id = "local:vztmpl/${var.debian_template_file}"
 
   disk_datastore = var.container_storage
-  disk_size      = 8
+  disk_size      = var.lxc_sizes.homepage.disk_size
 
-  bridge      = var.bridge
-  mac_address = "BC:24:11:5A:0C:07"
-  firewall    = false
+  bridge   = var.bridge
+  firewall = false
 
   root_password = var.admin_password
   root_ssh_keys = [trimspace(file(pathexpand(var.ssh_pubkey_path)))]

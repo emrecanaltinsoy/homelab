@@ -4,7 +4,7 @@ Back to [README](../README.md). Next: [Deploy](deploy.md).
 
 ## Layout
 
-Stacks on the `servarr` VM (VM 104, `192.168.1.130`):
+Stacks on the `servarr` VM (VM 104, `<servarr-ip>`):
 
 ```bash
 /docker/homelab            # compose + .env per stack, written by Ansible
@@ -16,7 +16,7 @@ Stacks on the `servarr` VM (VM 104, `192.168.1.130`):
 /docker/plex               # compose.yml, .env (data: plex/, tautulli/, overseer/)
 /docker/jellyfin           # compose.yml, .env (data: config/)
 
-/data                      # CIFS share from the media LXC (192.168.1.129)
+/data                      # CIFS share from the media LXC (<media-ip>)
 ├── downloads
 ├── movies
 ├── music

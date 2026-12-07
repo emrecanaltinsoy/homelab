@@ -12,4 +12,4 @@ for k in PROXMOX_VE_ENDPOINT PROXMOX_VE_API_TOKEN TF_VAR_admin_password; do
   grep -qx "$k" <<<"$ENV_NAMES" || die "$k missing from infra/.env.sops"
   echo "ok: $k set"
 done
-ansible-inventory -i "$REPO/ansible/inventory.yml" --list >/dev/null && echo "ok: inventory"
+[ -f "$(node_tfvars_file)" ] && echo "ok: node values ($NODE)" || die "missing $(node_tfvars_file), copy infra/envs/example.tfvars"

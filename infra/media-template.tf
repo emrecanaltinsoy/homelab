@@ -6,8 +6,8 @@ resource "proxmox_download_file" "debian_lxc_template" {
   node_name           = var.pve_node
   datastore_id        = "local"
   content_type        = "vztmpl"
-  file_name           = "debian-12-standard_12.12-1_amd64.tar.zst"
-  url                 = "http://download.proxmox.com/images/system/debian-12-standard_12.12-1_amd64.tar.zst"
+  file_name           = var.debian_template_file
+  url                 = var.debian_template_url
   overwrite_unmanaged = true
 
   depends_on = [proxmox_storage_directory.local]

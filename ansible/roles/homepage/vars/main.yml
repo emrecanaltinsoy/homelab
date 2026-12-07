@@ -5,10 +5,10 @@ homepage_version: "2.9.1"
 homepage_dir: /opt/homepage          # compose project and config (config/ is bind-mounted)
 homepage_port: 3000                  # published on the host
 
-# Machines from the homelab. Addresses come from ansible/inventory.yml, so they stay in one place.
+# Machines from the homelab. Addresses come from the inventory (ansible/inventory/<node>.yml).
 # VM and container IDs are the Proxmox IDs (Tofu, infra/*.tf).
 homepage_machines:
-  - { name: "Proxmox (pve)", kind: "PVE node", id: "-", host: "192.168.1.114", href: "https://192.168.1.114:8006" }
+  - { name: "Proxmox (pve)", kind: "PVE node", id: "-", host: "{{ hostvars['pve'].ansible_host }}", href: "https://{{ hostvars['pve'].ansible_host }}:8006" }
   - { name: "servarr", kind: "VM 104", id: 104, host: "{{ hostvars['servarr'].ansible_host }}", href: "" }
   - { name: "media", kind: "LXC 100", id: 100, host: "{{ hostvars['media'].ansible_host }}", href: "" }
   - { name: "network", kind: "LXC 101", id: 101, host: "{{ hostvars['network'].ansible_host }}", href: "http://{{ hostvars['network'].ansible_host }}:81" }

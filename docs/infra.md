@@ -11,7 +11,12 @@ Back to [README](../README.md). Previous: [Deploy](deploy.md). Next: [Backup and
 - The `vault-backups` and `local` storage definitions.
 - The nightly backup job (see [Backup and recovery](backup-recovery.md)).
 
-Host-specific values (node name, storages, VM IDs, MAC addresses) are in `infra/variables.tf`. See [New host](new-host.md).
+Values for the node are in two places:
+
+- `infra/variables.tf` has the node's choices (storages, guest IDs, sizes, images). Defaults match the live node.
+- `infra/envs/<node>.tfvars` (gitignored) has the values that differ per node: the Proxmox address, each guest's LAN address, the backup path, and the backup job ID. Copy `infra/envs/example.tfvars` to start. It has no defaults, so Tofu stops if it's missing.
+
+MAC addresses aren't set in code. PVE assigns them on creation, and the `guests` output shows them. Reserve each guest's IP on the router for its MAC. See [New host](new-host.md).
 
 ## Running it
 
@@ -20,7 +25,7 @@ The API token is in `infra/.env.sops`. Load it into the shell, then run the usua
 ```bash
 export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
 set -a; source <(sops --decrypt --input-type dotenv --output-type dotenv infra/.env.sops); set +a
-tofu -chdir=infra plan
+tofu -chdir=infra plan -var-file=envs/pve.tfvars
 ```
 
 `sops exec-env` doesn't work with `.env.sops` files, because it parses the file as JSON, so use the `source` form above.
@@ -64,7 +69,7 @@ Guard rails: `servarr` and `media` have `prevent_destroy = true`. Removing that 
 
 ## LXC module
 
-`infra/modules/lxc` defines one container. Each LXC has its own file in `infra/` (`media.tf`, `network.tf`, `gitea.tf`) with a module call, its own ID, sizes, mount points, and MAC. VMs (`servarr.tf`, `homeassistant.tf`) are plain resources, since the module is for containers. The module sets the shared guards (`prevent_destroy`, and the attributes that only matter on creation are ignored after import). Network (101) and gitea (103) use it. Media (100) still uses its own resource, and it'll move the same way.
+`infra/modules/lxc` defines one container. Each LXC has its own file in `infra/` (`media.tf`, `network.tf`, `gitea.tf`) with a module call, its own ID, mount points, and network settings. Sizes come from `lxc_sizes` and `vm_sizes` in `infra/variables.tf`, and the MAC is assigned by PVE. VMs (`servarr.tf`, `homeassistant.tf`) are plain resources, since the module is for containers. The module sets the shared guards (`prevent_destroy`, and the attributes that only matter on creation are ignored after import). Network (101) and gitea (103) use it. Media (100) still uses its own resource, and it'll move the same way.
 
 Each module call holds the full creation settings: template, sizes, mounts, and network. Tofu creates a container only when it's missing from state, so an existing one is skipped. A container that's missing from both the host and state is created from the template, without a restore. For gitea's data, `gitea_data_volume` defaults to the existing volume. On a fresh host, set it to `vault` to allocate a new 50G volume.
 
@@ -75,7 +80,7 @@ To move a container to the module, add a `module` block, then a `moved` block fr
 Tofu creates storage definitions and guests, but it can't create the ZFS dataset behind the backup storage. On a fresh `pve` host, create it first, on the PVE shell:
 
 ```bash
-zfs create vault/backups   # backup target for vault-backups (infra/storage.tf)
+zfs create vault/backups   # backup target for vault-backups (infra/storage.tf); step 1 does this from backup_path
 ```
 
 The `/data` volume for LXC 100 is created by Proxmox on the first apply (see [Creating the media LXC](#creating-the-media-lxc-from-scratch)). Don't run anything here on the live host: its volumes already exist.
@@ -104,10 +109,10 @@ Home Assistant (VM 105) is built from the HAOS image on a new host (see [Home As
 If container 100 is missing, `tofu apply` creates it from the Debian 12 template (`infra/media-template.tf`, cached on `local`), with a 32G root disk on `local-lvm`, 2G RAM, and root's SSH key and password from `infra/media.tf`. The `/data` mount is `media_volume`. The default is the existing volume `vault:subvol-100-disk-0`, which is right for the live host. On a fresh host, pass a storage ID so Proxmox creates a new 700G subvolume:
 
 ```bash
-tofu -chdir=infra apply -var 'fresh_host=true'
+tofu -chdir=infra apply -var-file=envs/<node>.tfvars -var 'fresh_host=true'
 ```
 
-`fresh_host` also skips the imports for machines that exist only on the live host, and creates new data volumes on `vault` for media and gitea. See [Fresh host](#fresh-host).
+`fresh_host` also skips the imports for machines that exist only on the live host, and creates new data volumes on `data_pool` for media and gitea. See [Fresh host](#fresh-host).
 
 A storage ID as the volume allocates a new one. This was checked with a scratch container (150) and a 1G volume, which Proxmox created as `vault:subvol-150-disk-0`. The media volume itself is then empty, so the share starts empty. A new volume's top level is owned by root, so the `samba` role sets that top level to the admin user (not recursive, so the live share isn't touched).
 
@@ -116,8 +121,8 @@ Tested on Dec 5 with a second scratch container (150) with `/data` on `vault`: t
 Then run the one-time bootstrap, which creates the admin user, and the normal playbook:
 
 ```bash
-ansible-playbook -i ansible/inventory.yml ansible/lxc-bootstrap.yml -e ansible_user=root
-ansible-playbook -i ansible/inventory.yml ansible/site.yml -K
+ansible-playbook -i ansible/inventory/pve.yml ansible/lxc-bootstrap.yml -e ansible_user=root
+ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K
 ```
 
 `lxc-bootstrap.yml` connects as root, because the inventory's `ansible_user` overrides it otherwise. It creates `emrecan` (UID/GID 1000, sudo, SSH key) with the admin password from `infra/.env.sops`. It only sets the password when the user is created, so it never changes an existing user.
@@ -133,18 +138,18 @@ Home Assistant OS (VM 105) is created from the HAOS image, and the first run is 
 1. **Image (Ansible, on the PVE host).** `ansible/pve-haos.yml` downloads the release image from GitHub (`haos_version` in `ansible/roles/haos_image/vars/main.yml`), checks its SHA-256 against the GitHub release, and decompresses it to `/var/lib/vz/import/haos_ova-<version>.qcow2`. The provider can't decompress `.xz`, which is why this runs first. It skips the download when the file is there.
 
    ```bash
-   ansible-playbook -i ansible/inventory.yml ansible/pve-haos.yml
+   ansible-playbook -i ansible/inventory/pve.yml ansible/pve-haos.yml
    ```
 
-2. **VM (Tofu).** `tofu apply` creates VM 105 from that image if it's missing (`haos_version` in `infra/variables.tf` must match step 1). On a fresh host set `fresh_host=true`. The import of the live VM is then skipped. The VM spec matches the live VM: OVMF, q35, 2 vCPU (`x86-64-v2-AES`), 4 GB RAM, 32 GB disk, `virtio` NIC at `homeassistant_mac`. USB isn't in the config (see [Apps](apps.md#manual-steps)).
+2. **VM (Tofu).** `tofu apply` creates VM 105 from that image if it's missing (`haos_version` in `infra/variables.tf` must match step 1). On a fresh host set `fresh_host=true`. The import of the live VM is then skipped. The VM spec matches the live VM: OVMF, q35, 2 vCPU (`x86-64-v2-AES`), 4 GB RAM, 32 GB disk, `virtio` NIC (PVE assigns the MAC, see `guests` output). USB isn't in the config (see [Apps](apps.md#manual-steps)).
 
 3. **First run (Ansible).** On a new VM, `ansible/homeassistant.yml` creates the owner from `ansible/secrets/homeassistant.env.sops` (`HA_OWNER_USERNAME`, `HA_OWNER_PASSWORD`), then finishes onboarding (core config, analytics, integration). On an existing VM it skips everything. It needs the VM's address:
 
    ```bash
-   ansible-playbook -i ansible/inventory.yml ansible/homeassistant.yml
+   ansible-playbook -i ansible/inventory/pve.yml ansible/homeassistant.yml
    ```
 
-   The inventory address (`ansible/inventory.yml`) is the VM's DHCP reservation. On a new network, change it there first. Override it with `-e ansible_host=<address>` if needed.
+   The address comes from `homeassistant_ip` in `infra/envs/<node>.tfvars`, and it must match the router reservation for the MAC in the `guests` output. After changing it, run `tofu apply` and `scripts/gen-inventory.py <node>`. Override it with `-e ansible_host=<address>` if needed.
 
    The owner login is the one in the sops file. The live VM's owner is not in that file, so don't run this against VM 105 unless the file matches that owner.
 
@@ -152,4 +157,4 @@ Home Assistant OS (VM 105) is created from the HAOS image, and the first run is 
 
 Tested on a scratch VM (VM 206, created by Tofu with `fresh_host=true` in a Tofu workspace, then destroyed): the image download, the Tofu create, and the onboarding all pass, and a second run changes nothing. The live VM 105 was stopped for the test and started again on Dec 6 with the new CPU type, after the plan was checked. The Tofu plan is clean.
 
-To test from scratch yourself without touching VM 105, use a Tofu workspace (`tofu workspace new ha-test`), pass `-var homeassistant_vm_id=<scratch ID> -var homeassistant_mac=<unused MAC> -var fresh_host=true`, and `tofu apply -target=proxmox_virtual_environment_vm.homeassistant`. Remove the VM with `tofu state rm` and `qm destroy <ID> --purge`, then delete the workspace.
+To test from scratch yourself without touching VM 105, use a Tofu workspace (`tofu workspace new ha-test`), pass `-var-file=envs/<node>.tfvars -var homeassistant_vm_id=<scratch ID> -var fresh_host=true`, and `tofu apply -target=proxmox_virtual_environment_vm.homeassistant`. Remove the VM with `tofu state rm` and `qm destroy <ID> --purge`, then delete the workspace.

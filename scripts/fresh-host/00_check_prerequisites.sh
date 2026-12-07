@@ -39,7 +39,7 @@ else
 fi
 
 echo "Repo:"
-for f in infra/.env.sops ansible/inventory.yml ansible/secrets/homeassistant.env.sops; do
+for f in infra/.env.sops "infra/envs/${NODE:-pve}.tfvars" ansible/secrets/homeassistant.env.sops; do
   if [ -f "$REPO/$f" ]; then echo "  ok       $f"; else echo "  MISSING  $f"; missing=1; fi
 done
 

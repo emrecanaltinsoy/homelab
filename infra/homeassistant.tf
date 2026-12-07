@@ -10,12 +10,12 @@ resource "proxmox_virtual_environment_vm" "homeassistant" {
   }
 
   cpu {
-    cores = 2
+    cores = var.vm_sizes.homeassistant.cores
     type  = "x86-64-v2-AES" # matches the community script default
   }
 
   memory {
-    dedicated = 4096
+    dedicated = var.vm_sizes.homeassistant.memory
   }
 
   bios    = "ovmf"
@@ -31,20 +31,19 @@ resource "proxmox_virtual_environment_vm" "homeassistant" {
   disk {
     datastore_id = var.vm_storage
     interface    = "scsi0"
-    size         = 32
+    size         = var.vm_sizes.homeassistant.disk_size
     discard      = "on"
     ssd          = true
     # Used only when VM 105 is created from scratch. The image is prepared on the PVE host
     # by ansible/pve-haos.yml (the provider can't decompress .xz).
-    import_from  = "local:import/haos_ova-${var.haos_version}.qcow2"
+    import_from = "local:import/haos_ova-${var.haos_version}.qcow2"
   }
 
   scsi_hardware = "virtio-scsi-pci"
 
   network_device {
-    bridge      = var.bridge
-    model       = "virtio"
-    mac_address = var.homeassistant_mac
+    bridge = var.bridge
+    model  = "virtio"
   }
 
   agent {
@@ -69,6 +68,7 @@ resource "proxmox_virtual_environment_vm" "homeassistant" {
       tags,
       description,
       disk[0].import_from,
+      network_device[0].mac_address,
     ]
   }
 }

@@ -3,21 +3,21 @@
 module "network" {
   source = "./modules/lxc"
 
-  node_name     = var.pve_node
-  vm_id         = 101
-  hostname      = "network"
-  unprivileged  = false
-  cores         = 1
-  memory        = 1024
-  swap          = 512
-  startup_order = 4
+  node_name        = var.pve_node
+  vm_id            = var.network_ct_id
+  hostname         = "network"
+  unprivileged     = false
+  cores            = var.lxc_sizes.network.cores
+  memory           = var.lxc_sizes.network.memory
+  swap             = var.lxc_sizes.network.swap
+  startup_order    = 4
+  template_file_id = "local:vztmpl/${var.debian_template_file}"
 
   disk_datastore = var.container_storage
-  disk_size      = 4
+  disk_size      = var.lxc_sizes.network.disk_size
 
-  bridge      = var.bridge
-  mac_address = "BC:24:11:75:99:D3"
-  firewall    = false
+  bridge   = var.bridge
+  firewall = false
 
   root_password = var.admin_password
   root_ssh_keys = [trimspace(file(pathexpand(var.ssh_pubkey_path)))]

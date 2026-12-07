@@ -1,7 +1,7 @@
 ---
 # Host-specific settings for this homelab. On a new network or machine, check every
 # value here, plus the Tofu variables (infra/variables.tf) and the addresses in
-# ansible/inventory.yml. Compose files and sops values have their own notes in the README.
+# infra/envs/<node>.tfvars (Tofu) and ansible/inventory/<node>.yml (generated). Compose files and sops values have their own notes in the README.
 
 # Admin user on every Linux machine (VMs and containers). Created by cloud-init (servarr) or
 # by lxc-bootstrap.yml (containers). Keep it equal to admin_user in infra/variables.tf.
@@ -12,6 +12,13 @@ lan_subnet: 192.168.1.0/24
 
 # Controller SSH public key, copied to both hosts by the bootstrap role.
 ssh_pubkey_path: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
+
+# Time zone for the container stacks (rendered as TZ). Europe/Madrid is the live value.
+timezone: Europe/Madrid
+
+# Gitea's public domain and the no-reply address for its notification mail (roles/gitea).
+gitea_domain: gitea.emrecanaltinsoy.com
+gitea_no_reply_address: emrecanaltinsoy@gmail.com
 
 # Samba share served by the media LXC and mounted on servarr at /data.
 smb_share_name: data

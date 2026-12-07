@@ -3,4 +3,4 @@
 # inventory). Run last, after the services are up. Asks for the sudo password (-K).
 source "$(dirname "$0")/lib.sh"
 cd "$REPO"
-ansible-playbook -i ansible/inventory.yml ansible/homepage.yml -K
+ansible-playbook -i "$REPO/ansible/inventory/$NODE.yml" ansible/homepage.yml -K
