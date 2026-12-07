@@ -4,6 +4,10 @@
 homepage_version: "2.9.1"
 homepage_dir: /opt/homepage          # compose project and config (config/ is bind-mounted)
 homepage_port: 3000                  # published on the host
+homepage_arr_config_dir: /docker/homelab/media/arr   # same as arr_dir in roles/arr/vars (live servarr configs)
+# Patterns that pull the API key out of the arr configs (XML) and Bazarr's config (YAML).
+homepage_xml_key_regex: '<ApiKey>([^<]+)</ApiKey>'
+homepage_yaml_key_regex: '(?m)^\s*apikey:\s*["'']?([^"''\s]+)'
 
 # Machines from the homelab. Addresses come from the inventory (ansible/inventory/<node>.yml).
 # VM and container IDs are the Proxmox IDs (Tofu, infra/*.tf).
@@ -26,12 +30,12 @@ homepage_services:
       - { name: Seerr, host: servarr, port: 5055, icon: overseerr.png, description: "Requests" }
   - group: Downloads and arr
     entries:
-      - { name: qBittorrent, host: servarr, port: 8080, icon: qbittorrent.png, description: "Torrent client" }
-      - { name: Prowlarr, host: servarr, port: 9696, check: /ping, icon: prowlarr.png, description: "Indexers" }
-      - { name: Sonarr, host: servarr, port: 8989, check: /ping, icon: sonarr.png, description: "Shows" }
-      - { name: Radarr, host: servarr, port: 7878, check: /ping, icon: radarr.png, description: "Movies" }
-      - { name: Lidarr, host: servarr, port: 8686, check: /ping, icon: lidarr.png, description: "Music" }
-      - { name: Bazarr, host: servarr, port: 6767, icon: bazarr.png, description: "Subtitles" }
+      - { name: qBittorrent, host: servarr, port: 8080, icon: qbittorrent.png, description: "Torrent client", widget: { type: qbittorrent, user: HOMEPAGE_VAR_QBITTORRENT_USERNAME, pass: HOMEPAGE_VAR_QBITTORRENT_PASSWORD } }
+      - { name: Prowlarr, host: servarr, port: 9696, check: /ping, icon: prowlarr.png, description: "Indexers", widget: { type: prowlarr, key: HOMEPAGE_VAR_PROWLARR_KEY } }
+      - { name: Sonarr, host: servarr, port: 8989, check: /ping, icon: sonarr.png, description: "Shows", widget: { type: sonarr, key: HOMEPAGE_VAR_SONARR_KEY } }
+      - { name: Radarr, host: servarr, port: 7878, check: /ping, icon: radarr.png, description: "Movies", widget: { type: radarr, key: HOMEPAGE_VAR_RADARR_KEY } }
+      - { name: Lidarr, host: servarr, port: 8686, check: /ping, icon: lidarr.png, description: "Music", widget: { type: lidarr, key: HOMEPAGE_VAR_LIDARR_KEY } }
+      - { name: Bazarr, host: servarr, port: 6767, icon: bazarr.png, description: "Subtitles", widget: { type: bazarr, key: HOMEPAGE_VAR_BAZARR_KEY } }
   - group: Infrastructure
     entries:
       - { name: Pulse, host: servarr, port: 7655, icon: pulse.png, description: "Monitoring" }

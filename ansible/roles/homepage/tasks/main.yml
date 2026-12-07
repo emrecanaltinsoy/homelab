@@ -52,6 +52,66 @@
     - "{{ homepage_dir }}"
     - "{{ homepage_dir }}/config"
 
+# The arr and Bazarr keys are read from the live apps on servarr, so they always match the apps.
+# Nothing is stored in git. The config dir is the same as arr_dir in roles/arr/vars.
+- name: Read the API keys from the live servarr app configs
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop:
+    - "{{ homepage_arr_config_dir }}/sonarr/config.xml"
+    - "{{ homepage_arr_config_dir }}/radarr/config.xml"
+    - "{{ homepage_arr_config_dir }}/lidarr/config.xml"
+    - "{{ homepage_arr_config_dir }}/prowlarr/config.xml"
+    - "{{ homepage_arr_config_dir }}/bazarr/config/config.yaml"
+  delegate_to: servarr
+  become: false
+  register: homepage_key_files
+  no_log: true
+
+# Results follow the loop order above: 0 sonarr, 1 radarr, 2 lidarr, 3 prowlarr, 4 bazarr.
+- name: Set the widget API keys
+  ansible.builtin.set_fact:
+    homepage_keys:
+      sonarr: "{{ (homepage_key_files.results[0].content | b64decode | regex_search(homepage_xml_key_regex, '\\1')) | default([''], true) | first }}"
+      radarr: "{{ (homepage_key_files.results[1].content | b64decode | regex_search(homepage_xml_key_regex, '\\1')) | default([''], true) | first }}"
+      lidarr: "{{ (homepage_key_files.results[2].content | b64decode | regex_search(homepage_xml_key_regex, '\\1')) | default([''], true) | first }}"
+      prowlarr: "{{ (homepage_key_files.results[3].content | b64decode | regex_search(homepage_xml_key_regex, '\\1')) | default([''], true) | first }}"
+      bazarr: "{{ (homepage_key_files.results[4].content | b64decode | regex_search(homepage_yaml_key_regex, '\\1')) | default([''], true) | first }}"
+  no_log: true
+
+- name: Check that every widget API key was found
+  ansible.builtin.assert:
+    that:
+      - homepage_keys.values() | select('equalto', '') | list | length == 0
+    fail_msg: "A widget API key is missing from the servarr app configs. Check the apps are set up and their config files exist."
+
+- name: Read the qBittorrent login and the PVE token from apps.env.sops
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/secrets/apps.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: homepage_apps_env
+  no_log: true
+
+- name: Set the widget secrets from apps.env.sops
+  ansible.builtin.set_fact:
+    homepage_secrets:
+      QBITTORRENT_USERNAME: "{{ (homepage_apps_env.stdout | regex_findall('(?m)^QBITTORRENT_USERNAME=(.*)$')) | first }}"
+      QBITTORRENT_PASSWORD: "{{ (homepage_apps_env.stdout | regex_findall('(?m)^QBITTORRENT_PASSWORD=(.*)$')) | first }}"
+      HOMEPAGE_PVE_TOKEN_ID: "{{ (homepage_apps_env.stdout | regex_findall('(?m)^HOMEPAGE_PVE_TOKEN_ID=(.*)$')) | first }}"
+      HOMEPAGE_PVE_TOKEN_SECRET: "{{ (homepage_apps_env.stdout | regex_findall('(?m)^HOMEPAGE_PVE_TOKEN_SECRET=(.*)$')) | first }}"
+  no_log: true
+
+- name: Write the widget secrets (.env, mode 0600)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ homepage_dir }}/.env"
+    mode: "0600"
+  no_log: true
+  notify: Restart homepage
+
 - name: Write the Homepage config (services, settings, widgets)
   ansible.builtin.template:
     src: "{{ item.src }}"

@@ -7,6 +7,18 @@
         description: {{ svc.description }}
         icon: {{ svc.icon }}
         siteMonitor: http://{{ hostvars[svc.host].ansible_host }}:{{ svc.port }}{{ svc.check | default('') }}
+{% if svc.widget is defined %}
+        widget:
+          type: {{ svc.widget.type }}
+          url: http://{{ hostvars[svc.host].ansible_host }}:{{ svc.port }}
+{% if svc.widget.key is defined %}
+          key: "{{ '{{' }}{{ svc.widget.key }}{{ '}}' }}"
+{% endif %}
+{% if svc.widget.user is defined %}
+          username: "{{ '{{' }}{{ svc.widget.user }}{{ '}}' }}"
+          password: "{{ '{{' }}{{ svc.widget.pass }}{{ '}}' }}"
+{% endif %}
+{% endif %}
 {% endfor %}
 {% endfor %}
 - Machines:
@@ -14,6 +26,14 @@
     - {{ m.name }}:
         description: "{{ m.kind }}{% if m.id != '-' %} (ID {{ m.id }}){% endif %}, {{ m.host }}"
         icon: mdi-server
+        ping: {{ m.host }}
+{% if m.kind == "PVE node" %}
+        widget:
+          type: proxmox
+          url: https://{{ m.host }}:8006
+          username: "{{ '{{' }}HOMEPAGE_VAR_PVE_TOKEN_ID{{ '}}' }}"
+          password: "{{ '{{' }}HOMEPAGE_VAR_PVE_TOKEN_SECRET{{ '}}' }}"
+{% endif %}
 {% if m.href %}
         href: {{ m.href }}
 {% endif %}

@@ -22,6 +22,7 @@ Use this when moving to a new network, a new Proxmox node, or a new machine. Eac
 | Fresh host | `infra/envs/<node>.tfvars` or `-var fresh_host=true` | `false` | Set `true` on a new node. Skips live-only imports and creates new data volumes on `data_pool`. See [Proxmox](infra.md#fresh-host). |
 | Backup target and job | `infra/envs/<node>.tfvars` (`backup_path`, `backup_job_id`), `infra/variables.tf` (guests, schedule) | `/vault/backups`, guests 100, 101, 103, 104, 105, nightly at 03:00 | Generate a new `backup_job_id` with `uuidgen` on a new node. Step 1 creates the ZFS dataset from `backup_path`. |
 | Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node with the `TofuHomelab` role (see [Proxmox](infra.md#the-api-token)). |
+| Homepage Proxmox token | `ansible/secrets/apps.env.sops` (`HOMEPAGE_PVE_TOKEN_ID`, `HOMEPAGE_PVE_TOKEN_SECRET`) | read-only `homepage@pve!dashboard` | Created by hand on the node (`PVEAuditor` on `/`). See [Homepage](apps.md#homepage-lxc-107). |
 | Ubuntu cloud image | `infra/variables.tf` (`ubuntu_image_url`) | Ubuntu 24.04 cloud image URL | Used to build servarr. |
 | Media LXC template | `infra/variables.tf` (`debian_template_url`, `debian_template_file`) | Debian 12 template, `debian-12-standard_12.12-1` | Used to build the containers. Check the version on `download.proxmox.com` before changing it. |
 | Backup pull script | `scripts/pull-backups.sh` | `pve_address` from the node's tfvars; `REMOTE_DIR` from the Tofu output `backup_path` | Override with `PVE_HOST`, `REMOTE_DIR`, `DEST`. |

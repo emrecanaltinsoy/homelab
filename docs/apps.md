@@ -16,7 +16,7 @@ The arr API keys (`SONARR_API_KEY` and so on) are in `ansible/secrets/arr.env.so
 
 ## Arr API keys
 
-On a fresh install, the `arr_keys` role writes each app's `config.xml` (and Bazarr's `config.yaml`) with its key from sops, before the app starts. Existing configs are not touched. The keys can be rotated by editing `arr.env.sops`, but only fresh installs pick them up. For a live app, change the key in its UI (Settings → General → Security) and update the sops value to match.
+On a fresh install, the `arr_keys` role writes each app's `config.xml` (and Bazarr's `config.yaml`) with its key from `arr.env.sops`, before the app starts. Existing configs are not touched. The live apps use their own keys, which differ from `arr.env.sops`, so that file is not the source for live keys. The Homepage widgets read the live keys from the app configs on servarr. To rotate a live key, change it in the app's UI (Settings → General → Security). Homepage picks it up on the next playbook run.
 
 ## API wiring (`arr_wiring`)
 
@@ -137,12 +137,16 @@ Dashboard for the homelab: every machine (with its VM or container ID and addres
 - **Address:** `<homepage-ip>`, whatever DHCP gave the container. Reserve it on the router for the MAC in the `guests` output so it stays the same. It comes from `homepage_ip` in `infra/envs/<node>.tfvars`; after changing it, run `tofu apply` and then `scripts/gen-inventory.py`.
 - **Version:** Homepage `2.9.1`, pinned as `homepage_version` in `ansible/roles/homepage/vars/main.yml` (image `ghcr.io/gethomepage/homepage:v2.9.1`). Upgrading means changing the version and re-running the playbook, which pulls the new image.
 - **Config:** `services.yaml`, `settings.yaml`, and `widgets.yaml` under `/opt/homepage/config`, written by Ansible on every run. Edit the lists in `roles/homepage/vars/main.yml`, not the files on the host.
-- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, media 100, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml`.
+- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, media 100, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml`. Each machine shows a ping status. The Proxmox node also shows the cluster widget (VM and container counts, node CPU and memory).
 - **Services:** web UIs on servarr, network, gitea, and Home Assistant. Each entry's status badge comes from `siteMonitor`, which must be a full URL. Plex is checked at `/identity` and the arr apps at `/ping`, because their front pages need a login and would show as errors. Tautulli is left out because it stays off (see [Deploy](deploy.md#tautulli)).
 - **Troubleshooting:** a red ERROR badge means the check failed, not necessarily that the service is down. Test the check from the Homepage container with `docker exec homepage node -e` and `fetch('http://localhost:3000/api/siteMonitor?groupName=<group>&serviceName=<name>')`. Set `LOG_LEVEL: debug` in the compose file to see the reason in the logs.
 - **Access:** `http://<homepage-ip>:3000`. The allowed hosts are set in the compose file, so the address you use must be in that list.
 - **Docker socket:** not mounted. The dashboard doesn't use Docker widgets. Adding the socket would give the container root-level access to the host.
-- **Not in the dashboard:** the Proxmox stats widget needs an API token, so it's left out. Add it later with a read-only token in sops.
+- **Widgets:** live stats from the apps, set in `homepage_services` (`widget:` entries in `roles/homepage/vars/main.yml`):
+  - qBittorrent, Prowlarr, Sonarr, Radarr, Lidarr, Bazarr. The arr and Bazarr keys are read from the live app configs on servarr at deploy time, so they always match the apps. Nothing is stored in git.
+  - Proxmox node (cluster widget). It uses the read-only token `homepage@pve!dashboard` (`PVEAuditor` role on `/`). Its ID and secret are in `ansible/secrets/apps.env.sops` as `HOMEPAGE_PVE_TOKEN_ID` and `HOMEPAGE_PVE_TOKEN_SECRET`. To rotate it: create a new token with `pveum user token add homepage@pve <name> --privsep 1`, grant `PVEAuditor` to it, put the new secret in sops, and re-run the playbook.
+  - The secrets go to `/opt/homepage/.env` (mode 0600), which the compose file loads. Homepage reads them through `{{HOMEPAGE_VAR_*}}` placeholders in the config.
+  - Not yet: Jellyfin and Seerr. Add a key to `apps.env.sops` (`JELLYFIN_API_KEY` from Dashboard, API Keys; `SEERR_API_KEY` from Settings, General), then a `widget:` entry with `type: jellyfin` or `seerr` and the matching `HOMEPAGE_VAR_*` line in `templates/env.j2`.
 - **Backups:** not in the nightly job. The config is in git, and the container can be rebuilt with the scripts.
 
 ## Tested versions

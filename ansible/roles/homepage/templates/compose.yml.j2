@@ -8,6 +8,9 @@ services:
       - "{{ homepage_port }}:3000"
     volumes:
       - ./config:/app/config
+    # Widget secrets (API keys, PVE token). Written by Ansible with mode 0600.
+    env_file:
+      - .env
     # No Docker socket: the dashboard doesn't use Docker widgets (see docs/apps.md).
     environment:
       HOMEPAGE_ALLOWED_HOSTS: localhost:{{ homepage_port }},{{ ansible_host }}:{{ homepage_port }}
