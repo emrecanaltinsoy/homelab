@@ -138,7 +138,7 @@ variable "vm_sizes" {
     disk_size = number
   }))
   default = {
-    servarr       = { cores = 4, memory = 8192, disk_size = 50 }
+    servarr       = { cores = 4, memory = 6144, disk_size = 50 }
     homeassistant = { cores = 2, memory = 4096, disk_size = 32 }
   }
 }
