@@ -1,0 +1,112 @@
+# Update packages and Docker images. Run by hand, never on a timer.
+#   ansible-playbook -i ansible/inventory/pve.yml ansible/update.yml -K
+#   --check                    dry run for apt (Docker pulls are skipped in check mode)
+#   --limit servarr            one host only
+#   -e update_reboot=true      reboot a host when apt needs it (off by default)
+#
+# Every stack is pulled and recreated with its own compose project, the same way its role
+# brings it up. Images with the latest tag can move, so the playbook prints which images changed.
+# Take a snapshot or a vzdump first. See docs/deploy.md (Updating).
+
+- name: Update apt packages on every Linux host
+  hosts: servarr:media:network:gitea:homepage
+  become: true
+  tasks:
+    - name: Upgrade packages
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: full
+        autoremove: true
+
+    - name: Check whether a reboot is needed
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: update_reboot_flag
+
+    - name: Reboot when needed (only with -e update_reboot=true)
+      ansible.builtin.reboot:
+      when: update_reboot_flag.stat.exists and (update_reboot | default(false) | bool)
+
+    - name: Report that a reboot is needed
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} needs a reboot. Run again with -e update_reboot=true --limit {{ inventory_hostname }}, or reboot it yourself."
+      when: update_reboot_flag.stat.exists and not (update_reboot | default(false) | bool)
+
+- name: Update Docker images on servarr (VM 104)
+  hosts: servarr
+  become: true
+  vars_files:
+    - roles/pulse/vars/main.yml
+    - roles/arr/vars/main.yml
+    - roles/plex/vars/main.yml
+    - roles/jellyfin/vars/main.yml
+  vars:
+    update_stacks:
+      - { name: pulse, dir: "{{ pulse_dir }}", files: [compose.yml] }
+      - { name: arr, dir: "{{ arr_dir }}", files: "{{ ['compose.yml'] + (['compose.gluetun.yml'] if vpn_enabled else []) }}" }
+      - { name: plex, dir: "{{ plex_dir }}", files: [compose.yml] }
+      - { name: jellyfin, dir: "{{ jellyfin_dir }}", files: [compose.yml] }
+  tasks:
+    - name: Image list before the update
+      ansible.builtin.command: docker images --format "{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }} {{ '{{' }}.ID{{ '}}' }}"
+      register: update_images_before
+      changed_when: false
+      check_mode: false
+
+    - name: Pull and recreate each stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.dir }}"
+        files: "{{ item.files }}"
+        pull: always
+        state: present
+      loop: "{{ update_stacks }}"
+      loop_control:
+        label: "{{ item.name }}"
+      environment:
+        TZ: "{{ timezone }}"
+
+    - name: Image list after the update
+      ansible.builtin.command: docker images --format "{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }} {{ '{{' }}.ID{{ '}}' }}"
+      register: update_images_after
+      changed_when: false
+      check_mode: false
+
+    - name: Show the images that changed
+      ansible.builtin.debug:
+        msg: "{{ update_images_after.stdout_lines | difference(update_images_before.stdout_lines) }}"
+
+    - name: Remove dangling images left by the update
+      ansible.builtin.command: docker image prune -f
+      changed_when: false
+
+- name: Update Docker images on the network LXC (101)
+  hosts: network
+  become: true
+  vars_files:
+    - roles/network/vars/main.yml
+  tasks:
+    - name: Pull and recreate the NPM stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ network_dir }}"
+        pull: always
+        state: present
+
+    - name: Remove dangling images left by the update
+      ansible.builtin.command: docker image prune -f
+      changed_when: false
+
+- name: Update Docker images on the homepage LXC (107)
+  hosts: homepage
+  become: true
+  vars_files:
+    - roles/homepage/vars/main.yml
+  tasks:
+    - name: Pull and recreate the Homepage stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ homepage_dir }}"
+        pull: always
+        state: present
+
+    - name: Remove dangling images left by the update
+      ansible.builtin.command: docker image prune -f
+      changed_when: false

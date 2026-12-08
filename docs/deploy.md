@@ -51,6 +51,30 @@ cd /docker/plex && docker compose --profile tautulli up -d
 ```
 
 
+## Updating
+
+`ansible/update.yml` updates apt packages on servarr, media, network, gitea and homepage, and pulls and recreates the Docker stacks on servarr, network and homepage. Run it by hand from the repo root:
+
+```bash
+ansible-playbook -i ansible/inventory/pve.yml ansible/update.yml -K --check   # dry run (Docker pulls are skipped)
+ansible-playbook -i ansible/inventory/pve.yml ansible/update.yml -K
+```
+
+- It never reboots on its own. A host that needs one is reported. Add `-e update_reboot=true --limit <host>` to reboot it.
+- It prints the Docker images that changed on servarr, so you can see what moved.
+- Images use `latest`, so a new version can break an app. Take a snapshot or a vzdump first, and check the apps afterwards (see [Apps](apps.md#tested-versions)).
+- `--limit servarr` runs one host. The media LXC (100) only needs apt, so it isn't in the Docker plays. Gitea (103) is a native install and only gets apt.
+
+The same playbook runs through two scripts:
+
+```bash
+scripts/update.sh --check            # dry run, all hosts
+scripts/update.sh servarr network    # update only these hosts
+scripts/reboot.sh servarr          # update servarr, then reboot it if it needs one
+```
+
+`reboot.sh` takes one or more hosts. It reboots a host only when that host reports a pending reboot.
+
 ## Adding a new stack
 
 See the [README](../README.md#adding-a-new-stack).
