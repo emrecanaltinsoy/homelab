@@ -124,7 +124,7 @@ variable "lxc_sizes" {
   }))
   default = {
     media    = { cores = 1, memory = 2048, swap = 1024, disk_size = 32 }
-    network  = { cores = 1, memory = 1024, swap = 512, disk_size = 4 }
+    network  = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
     gitea    = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
     homepage = { cores = 2, memory = 2048, swap = 512, disk_size = 8 }
   }
