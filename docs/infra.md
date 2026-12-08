@@ -125,7 +125,11 @@ ansible-playbook -i ansible/inventory/pve.yml ansible/lxc-bootstrap.yml -e ansib
 ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K
 ```
 
-`lxc-bootstrap.yml` connects as root, because the inventory's `ansible_user` overrides it otherwise. It creates `emrecan` (UID/GID 1000, sudo, SSH key) with the admin password from `infra/.env.sops`. It only sets the password when the user is created, so it never changes an existing user.
+`lxc-bootstrap.yml` creates `emrecan` (UID/GID 1000, sudo, SSH key) with the admin password from `infra/.env.sops`. It only sets the password when the user is created, so it never changes an existing user. A fresh container is reached as root (`-e ansible_user=root`, no sudo). An existing container is reached as `emrecan` with sudo, so root SSH can stay closed:
+
+```bash
+ansible-playbook -i ansible/inventory/pve.yml ansible/lxc-bootstrap.yml --limit <host> -K
+```
 
 ## Test VM
 

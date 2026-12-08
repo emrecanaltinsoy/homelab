@@ -13,7 +13,7 @@ ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K               
 
 Plays run in this order: `bootstrap` (servarr), `pulse`, `hermes`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, `media_first_run` (fresh installs only), and `samba` (media LXC).
 
-A new container needs a one-time bootstrap (creates the admin user). Run `ansible/lxc-bootstrap.yml` as root with `--limit <new-host>`, before `site.yml`. See [Proxmox](infra.md#fresh-host). It isn't part of `site.yml`.
+A new container needs a one-time bootstrap (creates the admin user). Run `ansible/lxc-bootstrap.yml` with `--limit <new-host>` before `site.yml`: as root with `-e ansible_user=root` on a new container, or as the admin user with `-K` on an existing one. See [Proxmox](infra.md#fresh-host). It isn't part of `site.yml`.
 
 ## Roles
 
@@ -29,7 +29,7 @@ A new container needs a one-time bootstrap (creates the admin user). Run `ansibl
 | `jellyfin` | `media/jellyfin/compose.yml` | |
 | `samba` | media LXC (100), not a compose stack | Serves `/data` only. Sets the top level of `/data` to the admin user (not recursive). Password from `ansible/secrets/smb.env.sops` |
 | `media_first_run` | Jellyfin and Seerr APIs | Fresh installs only: Jellyfin wizard, admin, libraries (Movies, Shows, Music under `/data`), and Seerr's first admin and initialize. Each step checks first. Logins from `ansible/secrets/apps.env.sops` |
-| `container_bootstrap` | new containers only (media, network, gitea, homepage) | Creates the admin user. Run once per new container with `ansible/lxc-bootstrap.yml --limit <host>`, not part of `site.yml`. See [Proxmox](infra.md#fresh-host) |
+| `container_bootstrap` | containers (media, network, gitea, homepage) | Creates the admin user. Run once per container with `ansible/lxc-bootstrap.yml --limit <host>`, not part of `site.yml`. See [Proxmox](infra.md#fresh-host) |
 | `homepage` | homepage LXC (107), compose stack in `/opt/homepage` | Docker, and the pinned Homepage image. Machines and services are generated from the inventory and `roles/homepage/vars/main.yml`. Runs with `ansible/homepage.yml`, not `site.yml`. See [Apps](apps.md#homepage-lxc-107) |
 
 Before writing files, each role backs up the existing `compose.yml` and `.env` on the host as `*~` files.

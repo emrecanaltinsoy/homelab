@@ -58,4 +58,3 @@
     state: directory
     owner: "{{ container_admin_user }}"
     group: "{{ container_admin_user }}"
-    mode: "0750"

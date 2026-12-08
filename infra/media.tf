@@ -40,9 +40,3 @@ module "media" {
   root_password = var.admin_password
   root_ssh_keys = [trimspace(file(pathexpand(var.ssh_pubkey_path)))]
 }
-
-# The container was already in state under its old address.
-moved {
-  from = proxmox_virtual_environment_container.media
-  to   = module.media.proxmox_virtual_environment_container.this
-}

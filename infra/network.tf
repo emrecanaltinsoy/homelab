@@ -22,9 +22,3 @@ module "network" {
   root_password = var.admin_password
   root_ssh_keys = [trimspace(file(pathexpand(var.ssh_pubkey_path)))]
 }
-
-# The container was already in state under its old address.
-moved {
-  from = proxmox_virtual_environment_container.network
-  to   = module.network.proxmox_virtual_environment_container.this
-}

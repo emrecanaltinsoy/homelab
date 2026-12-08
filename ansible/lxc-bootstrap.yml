@@ -1,21 +1,23 @@
 ---
-# One-time setup for a freshly created LXC (media 100, network 101, gitea 103). Run it right
-# after Tofu creates the container, and only then. It connects as root with the key Tofu
-# sets, creates the admin user (same name and IDs everywhere), and the other plays can run
-# as that user.
-#   ansible-playbook -i ansible/inventory/<node>.yml ansible/lxc-bootstrap.yml -e ansible_user=root --limit <new-host>
-# -e ansible_user=root is needed because the inventory sets ansible_user to admin_user, and
-# inventory values override a play's remote_user.
-# Live containers already have the admin user and closed root login, so don't run it on them.
+# Setup for an LXC: the admin user (same name and IDs everywhere), sudo, and the SSH key.
+# Two ways to run it, one play:
+#   Fresh container (only root's key from Tofu, no admin user yet). Connect as root, no sudo:
+#     ansible-playbook -i ansible/inventory/<node>.yml ansible/lxc-bootstrap.yml -e ansible_user=root --limit <new-host>
+#   Existing container (root SSH is closed, the admin user exists). Connect as the admin user, and
+#   use sudo with -K. It changes nothing that is already in place:
+#     ansible-playbook -i ansible/inventory/<node>.yml ansible/lxc-bootstrap.yml --limit <host> -K
+# become turns on only when the login user isn't root. -e ansible_user=root is needed on a fresh
+# container because the inventory sets ansible_user to admin_user, which doesn't exist yet.
 
-- name: Bootstrap a fresh LXC (admin user)
+- name: Bootstrap an LXC (admin user)
   hosts: media:network:gitea:homepage
-  become: false
+  become: "{{ ansible_user != 'root' }}"
   gather_facts: false
   pre_tasks:
     - name: Install python3 (the Debian template doesn't include it)
       ansible.builtin.raw: >-
         command -v python3 >/dev/null 2>&1 || (apt-get update && apt-get install -y python3)
+      become: "{{ ansible_user != 'root' }}"
       changed_when: false
 
     - name: Gather facts
