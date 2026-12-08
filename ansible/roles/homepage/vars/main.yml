@@ -3,6 +3,10 @@
 # new versions. Release notes: https://github.com/gethomepage/homepage/releases
 homepage_dir: /opt/homepage          # compose project and config (config/ is bind-mounted)
 homepage_port: 3000                  # published on the host
+# Names Homepage accepts in the Host header, besides localhost and the container IP. Add the
+# address you open through the proxy. Without it Homepage answers "Host validation failed".
+homepage_extra_allowed_hosts:
+  - homepage.emrecanaltinsoy.com
 homepage_arr_config_dir: /docker/homelab/media/arr   # same as arr_dir in roles/arr/vars (live servarr configs)
 # Patterns that pull the API key out of the arr configs (XML) and Bazarr's config (YAML).
 homepage_xml_key_regex: '<ApiKey>([^<]+)</ApiKey>'

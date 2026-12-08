@@ -13,4 +13,4 @@ services:
       - .env
     # No Docker socket: the dashboard doesn't use Docker widgets (see docs/apps.md).
     environment:
-      HOMEPAGE_ALLOWED_HOSTS: localhost:{{ homepage_port }},{{ ansible_host }}:{{ homepage_port }}
+      HOMEPAGE_ALLOWED_HOSTS: {{ (['localhost:' ~ homepage_port, ansible_host ~ ':' ~ homepage_port] + homepage_extra_allowed_hosts) | join(',') }}
