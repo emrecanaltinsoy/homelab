@@ -76,7 +76,7 @@ The `gitea` role (`ansible/roles/gitea`) manages it, and creates only what's mis
 
 ## Network LXC (101)
 
-Nginx Proxy Manager runs here from `network/compose.yml`, deployed by the `network` role to `/docker/network`. Its data is in `/docker/network/data` and `/docker/network/letsencrypt`, and it's never overwritten by the role. Portainer is in the same compose file behind the `portainer` profile, so it's off by default.
+Nginx Proxy Manager runs here from `network/compose.yml`, deployed by the `network` role to `/docker/network`. The role installs Docker from Docker's Debian repository if it's missing, so a fresh container needs nothing by hand. Its data is in `/docker/network/data` and `/docker/network/letsencrypt`, and it's never overwritten by the role. Portainer is in the same compose file behind the `portainer` profile, so it's off by default.
 
 The LXC was created before Tofu's bootstrap, and root can't log in over SSH. So the admin user is created by hand once, from the PVE shell (`ssh root@<pve-ip>`):
 
