@@ -1,7 +1,7 @@
-# Managed by ansible/roles/homepage. Version and port come from roles/homepage/vars/main.yml.
+# Managed by ansible/roles/homepage. The port comes from roles/homepage/vars/main.yml.
 services:
   homepage:
-    image: ghcr.io/gethomepage/homepage:v{{ homepage_version }}
+    image: ghcr.io/gethomepage/homepage:latest
     container_name: homepage
     restart: unless-stopped
     ports:

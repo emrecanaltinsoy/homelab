@@ -1,7 +1,6 @@
 ---
-# Homepage dashboard, run from the official Docker image. Pin the version here. Change it, then
-# re-run the playbook. Release notes: https://github.com/gethomepage/homepage/releases
-homepage_version: "2.9.1"
+# Homepage dashboard, run from the official Docker image (tag latest). ansible/update.yml pulls
+# new versions. Release notes: https://github.com/gethomepage/homepage/releases
 homepage_dir: /opt/homepage          # compose project and config (config/ is bind-mounted)
 homepage_port: 3000                  # published on the host
 homepage_arr_config_dir: /docker/homelab/media/arr   # same as arr_dir in roles/arr/vars (live servarr configs)
