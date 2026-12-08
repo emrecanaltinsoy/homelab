@@ -84,12 +84,11 @@ Run on the test VM (`servarr-rebuild`, VM 204) with the same spec and MAC as ser
 
 - [x] Create the VM from the cloud image (`tofu apply` in a scratch state, VM 204)
 - [x] Bootstrap: packages, Docker, `/docker`, `/data` mount point, `/data` automount, the CIFS mount
-- [x] Stacks start: pulse, hermes (dashboard), arr, plex, jellyfin, samba is on the media LXC (unchanged)
+- [x] Stacks start: pulse, arr, plex, jellyfin, samba is on the media LXC (unchanged)
 - [x] Arr `config.xml` seeded: Sonarr, Radarr, Lidarr, and Prowlarr return 200 with the seeded keys
 - [x] Bazarr `config.yaml` seeded: the seeded key returns 200, and no key returns 401
 - [x] qBittorrent password set with `scripts/set-qbittorrent-password.py` (temporary password path)
 - [x] Wiring: root folders, qBittorrent clients, Prowlarr links (`-e wire_apps=true`)
-- [ ] Hermes Copilot login (manual)
 - [ ] Plex claim and libraries (manual; needs the iGPU passthrough, which was added by hand)
 - [ ] Jellyfin admin and libraries (`media_first_run`, tested on throwaway containers before the live run)
 - [ ] Seerr setup (`media_first_run`; a config folder owned by root had to be fixed)

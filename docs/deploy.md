@@ -11,7 +11,7 @@ ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --check --diff -K
 ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K                  # apply
 ```
 
-Plays run in this order: `bootstrap` (servarr), `pulse`, `hermes`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, `media_first_run` (fresh installs only), and `samba` (media LXC).
+Plays run in this order: `bootstrap` (servarr), `pulse`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, `media_first_run` (fresh installs only), and `samba` (media LXC).
 
 A new container needs a one-time bootstrap (creates the admin user). Run `ansible/lxc-bootstrap.yml` with `--limit <new-host>` before `site.yml`: as root with `-e ansible_user=root` on a new container, or as the admin user with `-K` on an existing one. See [Proxmox](infra.md#fresh-host). It isn't part of `site.yml`.
 
@@ -21,7 +21,6 @@ A new container needs a one-time bootstrap (creates the admin user). Run `ansibl
 |------|-------|-------|
 | `bootstrap` | servarr | User, SSH key, Docker (if missing), base packages, QuickSync drivers, Samba credentials, `/data` CIFS entry |
 | `pulse` | `pulse/compose.yml` | Data kept in `/docker/homelab/pulse/pulse-data` |
-| `hermes` | `hermes/compose.yml` | Env from `hermes/.env.sops`. No Docker socket mounted |
 | `arr_keys` | arr config files | Writes each app's `config.xml` (and Bazarr's `config.yaml`) with its API key, only on fresh installs |
 | `arr` | `media/arr/` | Checks `/data` is CIFS before starting |
 | `arr_wiring` | arr APIs | Root folders, download clients, and Prowlarr links. See [Apps](apps.md) |
@@ -51,15 +50,6 @@ Tautulli is defined in `media/plex/compose.yml` behind the `tautulli` profile, s
 cd /docker/plex && docker compose --profile tautulli up -d
 ```
 
-## Hermes auth
-
-The Hermes dashboard runs from the playbook, but the API (port 8642) and Telegram bot need Copilot auth. `OPENAI_API_KEY` is empty in `hermes/.env` on purpose. Hermes rejects classic and fine-grained personal access tokens for Copilot, so use its OAuth login on the server:
-
-```bash
-docker exec -it hermes hermes model
-```
-
-Pick the Copilot provider and follow the device-code prompt. This is one of the manual steps in [Apps](apps.md).
 
 ## Adding a new stack
 

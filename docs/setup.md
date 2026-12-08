@@ -8,7 +8,6 @@ Stacks on the `servarr` VM (VM 104, `<servarr-ip>`):
 
 ```bash
 /docker/homelab            # compose + .env per stack, written by Ansible
-├── hermes                 # compose.yml, .env (data: ~/.hermes)
 ├── media
 │   └── arr                # compose.yml, .env, compose.gluetun.yml; app configs
 └── pulse                  # compose.yml (data: pulse-data/)

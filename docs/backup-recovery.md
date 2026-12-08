@@ -2,7 +2,7 @@
 
 Back to [README](../README.md). Previous: [Proxmox (OpenTofu)](infra.md). Next: [Apps](apps.md).
 
-The VM disk holds everything that isn't in git: app databases, logs, Pulse's encryption key, Hermes sessions, and the arr and media-server configs. Git holds only compose files, env files (encrypted), Ansible, and Tofu.
+The VM disk holds everything that isn't in git: app databases, logs, Pulse's encryption key, and the arr and media-server configs. Git holds only compose files, env files (encrypted), Ansible, and Tofu.
 
 ## What to back up
 
@@ -10,7 +10,6 @@ The VM disk holds everything that isn't in git: app databases, logs, Pulse's enc
 |------|----------------|-----|
 | servarr VM (104) and other guests | `vault-backups` (nightly) | `vzdump` (full image, includes all data) |
 | Pulse data | `/docker/homelab/pulse/pulse-data` | included in the VM backup; also archive it |
-| Hermes data | `~/.hermes` (uid 10000) | included in the VM backup; also archive with sudo |
 | Arr, Plex, Jellyfin configs | `/docker/homelab/media/arr`, `/docker/plex`, `/docker/jellyfin` | included in the VM backup |
 | Tofu state | `infra/terraform.tfstate` (local, gitignored) | back up after every apply with `scripts/backup-tofu-state.sh` (copies to `~/Backups/homelab-tofu`) |
 | age private key | `~/.config/sops/age/keys.txt` | password manager (never in git) |
@@ -75,7 +74,7 @@ mount -o ro,noload /dev/mapper/vm-204-disk-0p2 /mnt/204   # noload skips the jou
 umount /mnt/204 && kpartx -dv /dev/zvol/vault/vm-204-disk-0
 ```
 
-Result on Dec 8: VM 204 (from the Dec 8 backup) had its app data in place: Pulse, the arr configs, `/docker/plex`, `/docker/jellyfin`, and `~/.hermes`. Booting it needs a link-down NIC and less memory, or the live `/data` share gets written to. The iGPU test needs the live VM stopped.
+Result on Dec 8: VM 204 (from the Dec 8 backup) had its app data in place: Pulse, the arr configs, `/docker/plex`, and `/docker/jellyfin`. Booting it needs a link-down NIC and less memory, or the live `/data` share gets written to. The iGPU test needs the live VM stopped.
 
 ## Restore an LXC from backup
 
@@ -106,6 +105,6 @@ This recreates the VM and the stacks, but not the app data. In order:
 4. **Wiring:** follow the rebuild order in [Apps](apps.md#rebuild-order).
 5. **Manual steps:** listed in [Apps](apps.md#manual-steps).
 
-The data isn't restored in this path. The media share (`/data`) is on the media LXC and survives. The app databases, Pulse's encryption key, Hermes sessions, and Plex and Jellyfin libraries are lost, which is why the nightly backup matters.
+The data isn't restored in this path. The media share (`/data`) is on the media LXC and survives. The app databases, Pulse's encryption key, and Plex and Jellyfin libraries are lost, which is why the nightly backup matters.
 
 The from-scratch path was tested on a scratch VM. The results are in [New host](new-host.md#rebuild-test).

@@ -1,3 +1,0 @@
----
-hermes_dir: /docker/homelab/hermes
-# Data stays at ~/.hermes on servarr (bind-mounted to /opt/data). Not managed here.

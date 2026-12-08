@@ -11,12 +11,6 @@
   roles:
     - pulse
 
-- name: Deploy Hermes on servarr
-  hosts: servarr
-  become: false
-  roles:
-    - hermes
-
 - name: Seed arr API keys (fresh installs only)
   hosts: servarr
   become: false

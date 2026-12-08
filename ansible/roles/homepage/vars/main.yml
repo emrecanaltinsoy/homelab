@@ -39,7 +39,6 @@ homepage_services:
   - group: Infrastructure
     entries:
       - { name: Pulse, host: servarr, port: 7655, icon: pulse.png, description: "Monitoring" }
-      - { name: Hermes, host: servarr, port: 9119, icon: mdi-robot, description: "Hermes dashboard" }
       - { name: Nginx Proxy Manager, host: network, port: 81, icon: nginx-proxy-manager.png, description: "Reverse proxy" }
       - { name: Gitea, host: gitea, port: 3000, icon: gitea.png, description: "Git server" }
       - { name: Home Assistant, host: homeassistant, port: 8123, icon: home-assistant.png, description: "Home automation" }

@@ -7,7 +7,7 @@ Infrastructure and app stacks for the homelab. Proxmox guests are managed with O
 | Doc | What's in it |
 |-----|--------------|
 | [Setup](docs/setup.md) | Layout on servarr, requirements, secrets with sops |
-| [Deploy](docs/deploy.md) | Running the Ansible playbook, roles, VPN, Tautulli, Hermes auth |
+| [Deploy](docs/deploy.md) | Running the Ansible playbook, roles, VPN, Tautulli |
 | [Proxmox (OpenTofu)](docs/infra.md) | Guests managed by Tofu, API token, state, creating servarr and the media LXC |
 | [Backup and recovery](docs/backup-recovery.md) | Nightly backups, copying them off the host, restore, rebuild |
 | [Apps](docs/apps.md) | App logins, API wiring, changing the qBittorrent password, manual steps |
@@ -22,7 +22,7 @@ ansible/      Playbook, roles, inventory, group_vars, encrypted secrets
 infra/        OpenTofu for Proxmox guests, storage, and backups
 media/        Compose files and encrypted env files for the media stacks
 network/      Compose file for Nginx Proxy Manager (network LXC 101)
-hermes/, pulse/, media/plex, media/jellyfin, media/arr
+pulse/, media/plex, media/jellyfin, media/arr
               Compose files and encrypted env files for each stack
 scripts/      Helper scripts (backup pull, Tofu state backup, qBittorrent password)
 docs/         This documentation

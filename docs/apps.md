@@ -166,7 +166,6 @@ These can't be automated yet, or need a person to sign in.
 
 - **iGPU passthrough** (Plex and Jellyfin hardware transcoding): add `hostpci0 = 0000:00:02` to VM 104 as `root@pam` in the Proxmox UI. The API token can't set it. Then restart the VM.
 - **Plex:** sign in and claim the server through plex.tv. Libraries point at `/data/movies`, `/data/shows`, and `/data/music`.
-- **Hermes:** Copilot login: `docker exec -it hermes hermes model`, then the device-code prompt. See [Deploy](deploy.md#hermes-auth).
 - **Jellyfin and Seerr on a fresh install:** nothing to do. `media_first_run` runs the Jellyfin startup wizard, creates the admin and the Movies, Shows, and Music libraries, then sets Seerr up with the same admin. It only runs when Jellyfin's wizard isn't complete and Seerr isn't initialized. On a live host it does nothing. See [Deploy](deploy.md#roles).
 - **Backups:** copy the archives off the host with `scripts/pull-backups.sh` (see [Backup and recovery](backup-recovery.md#copy-archives-off-the-host)).
 - **Network LXC (101):** the raw USB serial lines in its config were unused (NPM doesn't need them, and the devices aren't on the host). They were removed on Dec 5. The backup of the original config was deleted on Dec 7.
