@@ -1,0 +1,27 @@
+---
+# Maintainerr: connect Plex (media server) and Sonarr and Radarr through its settings API.
+# Runs after the stack is up. Off by default, like arr_wiring (-e wire_apps=true).
+arr_dir: /docker/homelab/media/arr        # same as roles/arr/vars
+plex_dir: /docker/plex                     # same as roles/plex/vars
+maintainerr_port: 6246                     # published on servarr
+# Plex keeps its settings (including the admin token) in its config volume. The linuxserver image
+# maps /config to ./plex in the stack, so this is the file on servarr.
+plex_prefs_file: "{{ plex_dir }}/plex/Library/Application Support/Plex Media Server/Preferences.xml"
+# Plex runs with network_mode: host, so Maintainerr (on servarrnetwork) reaches it at the servarr LAN address.
+plex_connect_host: "{{ hostvars['servarr'].ansible_host }}"
+plex_connect_port: 32400
+plex_connect_name: servarr
+# Seerr (requests) runs on servarrnetwork. Its API key is in its settings.json (main.apiKey).
+maintainerr_seerr_url: "http://seerr:5055"
+seerr_settings_file: "{{ arr_dir }}/jellyseerr/settings.json"
+# qBittorrent: the same instance Sonarr and Radarr use (through Gluetun when the VPN is on).
+# Maintainerr only matches downloads from that instance. Logins come from ansible/secrets/apps.env.sops.
+apps_env_file: "{{ playbook_dir }}/../ansible/secrets/apps.env.sops"
+maintainerr_qbit_url: "{{ 'http://gluetun:8080' if vpn_enabled | default(false) | bool else 'http://qbittorrent:8080' }}"
+# Deleting download data is destructive, so it stays off. Turn it on only if you don't cross-seed.
+maintainerr_qbit_delete_data: false
+maintainerr_qbit_fallback_ratio: 0.5
+# Sonarr and Radarr are reached by container name on servarrnetwork. Keys come from their config.xml.
+maintainerr_arr_apps:
+  - { name: Sonarr, key_for: sonarr, port: 8989, url: "http://sonarr:8989" }
+  - { name: Radarr, key_for: radarr, port: 7878, url: "http://radarr:7878" }

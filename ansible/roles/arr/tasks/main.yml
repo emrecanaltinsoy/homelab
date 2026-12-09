@@ -25,7 +25,7 @@
     state: directory
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
-  loop: [bazarr, gluetun, jellyseerr, lidarr, prowlarr, qbittorrent, radarr, sonarr]
+  loop: [bazarr, gluetun, jellyseerr, lidarr, maintainerr, prowlarr, qbittorrent, radarr, sonarr]
 
 - name: Sync arr compose files from repo
   ansible.builtin.copy:

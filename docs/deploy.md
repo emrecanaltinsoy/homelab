@@ -11,7 +11,7 @@ ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --check --diff -K
 ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K                  # apply
 ```
 
-Plays run in this order: `bootstrap` (servarr), `pulse`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, `media_first_run` (fresh installs only), and `samba` (media LXC).
+Plays run in this order: `bootstrap` (servarr), `pulse`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, `maintainerr_wiring` (only with `-e wire_apps=true`), `media_first_run` (fresh installs only), and `samba` (media LXC).
 
 A new container needs a one-time bootstrap (creates the admin user). Run `ansible/lxc-bootstrap.yml` with `--limit <new-host>` before `site.yml`: as root with `-e ansible_user=root` on a new container, or as the admin user with `-K` on an existing one. See [Proxmox](infra.md#fresh-host). It isn't part of `site.yml`.
 
@@ -24,6 +24,7 @@ A new container needs a one-time bootstrap (creates the admin user). Run `ansibl
 | `arr_keys` | arr config files | Writes each app's `config.xml` (and Bazarr's `config.yaml`) with its API key, only on fresh installs |
 | `arr` | `media/arr/` | Checks `/data` is CIFS before starting |
 | `arr_wiring` | arr APIs | Root folders, download clients, and Prowlarr links. See [Apps](apps.md) |
+| `maintainerr_wiring` | Maintainerr API | Plex as the media server, Sonarr and Radarr connections. Only with `-e wire_apps=true`. See [Apps](apps.md#maintainerr) |
 | `plex` | `media/plex/compose.yml` | Tautulli stays off (see below) |
 | `jellyfin` | `media/jellyfin/compose.yml` | |
 | `samba` | media LXC (100), not a compose stack | Serves `/data` only. Sets the top level of `/data` to the admin user (not recursive). Password from `ansible/secrets/smb.env.sops` |

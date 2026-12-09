@@ -31,10 +31,26 @@ It adds:
 - **Root folders:** `/data/shows` (Sonarr), `/data/movies` (Radarr), `/data/music` (Lidarr).
 - **Download clients:** qBittorrent in Sonarr, Radarr, Lidarr, and Prowlarr. NZBGet has been removed (qBittorrent is the only download client).
 - **Prowlarr links:** Sonarr, Radarr, and Lidarr as applications, with full sync.
+- **Maintainerr:** Plex as the media server, and Sonarr and Radarr as its arr connections (see [Maintainerr](#maintainerr)).
 
 Each step checks first and only adds what's missing. API keys are read from each app's `config.xml` on the host, so the wiring works on live and rebuilt installs.
 
 Host names: the containers reach each other by container name (`qbittorrent`, `prowlarr`, `sonarr`, and so on) on `servarrnetwork`. With `-e vpn_enabled=true`, qBittorrent and Prowlarr run inside Gluetun, so their host name is `gluetun`.
+
+## Maintainerr
+
+[Maintainerr](https://docs.maintainerr.info) runs in the arr stack (`media/arr/compose.yml`, port 6246, `/data` mounted at the same path as Sonarr and Radarr). It deletes media on rules you set, season deletes included, so the UI has no login: keep it on the LAN.
+
+The `maintainerr_wiring` role (`-e wire_apps=true`) connects it through its settings API:
+
+- **Plex** as the media server. The token is read from Plex's `Preferences.xml` on servarr (`/docker/plex/plex/Library/Application Support/Plex Media Server/`). The host is the servarr LAN address, port 32400, plain HTTP. Plex must be signed in first, or the role stops with a message.
+- **Sonarr** (`http://sonarr:8989`) and **Radarr** (`http://radarr:7878`). The keys come from each app's `config.xml`, and the role fixes a key that changed.
+- **qBittorrent** (`http://qbittorrent:8080`, or `gluetun` with the VPN): the download client, the same instance Sonarr and Radarr use. The login comes from `apps.env.sops`. Deleting download data is off (`maintainerr_qbit_delete_data` in `roles/maintainerr_wiring/vars/main.yml`). Turn it on only if you don't cross-seed.
+- **Seerr** (`http://seerr:5055`). The key is read from Seerr's `settings.json` (`main.apiKey`). Seerr must be set up first, or the role stops with a message. The URL and key are written on each run.
+
+Rules and collections stay in the Maintainerr UI. Start a new rule with the action set to *Do nothing*, check the collection, and only then switch it to a delete action. Download-client cleanup is skipped for season deletes, so a season's torrent keeps seeding until removed in qBittorrent.
+
+The image is `latest`. Check the Maintainerr release notes after a pull, as with the other stacks.
 
 ## Changing the qBittorrent password
 

@@ -188,6 +188,27 @@ services:
       servarrnetwork:
         ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.7
 
+  # Maintainerr #
+  # Maintainerr cleans up media. Rules collect old items, and after the set number of days it
+  # deletes them through Sonarr and Radarr (season-level deletes included). Plex is the media
+  # server; the connections are set by the maintainerr_wiring role (ansible/roles).
+  # Config and database live in ./maintainerr (/opt/data). The UI has no login: keep it on the LAN.
+  maintainerr:
+    image: ghcr.io/maintainerr/maintainerr:latest
+    container_name: maintainerr
+    user: "${PUID}:${PGID}"
+    environment:
+      - TZ=${TZ}
+    volumes:
+      - ./maintainerr:/opt/data
+      - /data:/data # same path as Sonarr and Radarr, so the leftover-folder cleanup can match
+    ports:
+      - 6246:6246
+    networks:
+      servarrnetwork:
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.11
+    restart: unless-stopped
+
   # Newer additions to this stack feel. Remove the '#' to add the service.
   #
   #  ytdl-sub:

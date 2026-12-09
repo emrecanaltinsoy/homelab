@@ -39,6 +39,7 @@ homepage_services:
       - { name: Radarr, host: servarr, port: 7878, check: /ping, icon: radarr.png, description: "Movies", widget: { type: radarr, key: HOMEPAGE_VAR_RADARR_KEY } }
       - { name: Lidarr, host: servarr, port: 8686, check: /ping, icon: lidarr.png, description: "Music", widget: { type: lidarr, key: HOMEPAGE_VAR_LIDARR_KEY } }
       - { name: Bazarr, host: servarr, port: 6767, icon: bazarr.png, description: "Subtitles", widget: { type: bazarr, key: HOMEPAGE_VAR_BAZARR_KEY } }
+      - { name: Maintainerr, host: servarr, port: 6246, icon: maintainerr.png, description: "Media cleanup" }
   - group: Infrastructure
     entries:
       - { name: Pulse, host: servarr, port: 7655, icon: pulse.png, description: "Monitoring" }

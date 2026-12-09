@@ -89,6 +89,7 @@ Run on the test VM (`servarr-rebuild`, VM 204) with the same spec and MAC as ser
 - [x] Bazarr `config.yaml` seeded: the seeded key returns 200, and no key returns 401
 - [x] qBittorrent password set with `scripts/set-qbittorrent-password.py` (temporary password path)
 - [x] Wiring: root folders, qBittorrent clients, Prowlarr links (`-e wire_apps=true`)
+- [ ] Maintainerr wiring (`-e wire_apps=true`): Plex, Sonarr, Radarr, Seerr, and qBittorrent. Needs Plex claimed and Seerr set up first. Not yet tested on a rebuild
 - [ ] Plex claim and libraries (manual; needs the iGPU passthrough, which was added by hand)
 - [ ] Jellyfin admin and libraries (`media_first_run`, tested on throwaway containers before the live run)
 - [ ] Seerr setup (`media_first_run`; a config folder owned by root had to be fixed)

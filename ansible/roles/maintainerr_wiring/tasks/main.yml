@@ -1,0 +1,249 @@
+---
+# Connect Maintainerr to Plex, Sonarr, and Radarr through its settings API (docs: /api/settings).
+# Each step checks first and only writes what differs, so it can run again and again.
+# Secrets (Plex token, arr API keys) are read on the host and never printed (no_log).
+
+- name: Maintainerr - wait for its API
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/version"
+    status_code: 200
+  register: maint_wait
+  until: maint_wait.status == 200
+  retries: 30
+  delay: 5
+
+- name: Maintainerr - read the Plex token from Plex's Preferences.xml
+  ansible.builtin.slurp:
+    src: "{{ plex_prefs_file }}"
+  register: plex_prefs
+  no_log: true
+
+- name: Maintainerr - set the Plex token fact
+  ansible.builtin.set_fact:
+    maint_plex_token: "{{ (plex_prefs.content | b64decode | regex_findall('PlexOnlineToken=\"([^\"]+)\"') + [''])[0] }}"
+  no_log: true
+
+- name: Maintainerr - fail if Plex has no token yet (claim Plex first)
+  ansible.builtin.assert:
+    that: maint_plex_token | length > 0
+    fail_msg: "Plex is not signed in on servarr (no PlexOnlineToken in {{ plex_prefs_file }}). Sign in to Plex, then run this again."
+  no_log: true
+
+- name: Maintainerr - read the Sonarr and Radarr API keys from their config.xml
+  ansible.builtin.slurp:
+    src: "{{ arr_dir }}/{{ item.key_for }}/config.xml"
+  loop: "{{ maintainerr_arr_apps }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: maint_arr_configs
+  no_log: true
+
+- name: Maintainerr - set the arr API key facts
+  # One expression, not a loop: set_fact in a loop only keeps the last item's key.
+  ansible.builtin.set_fact:
+    maint_arr_keys: >-
+      {{ dict(maint_arr_configs.results | map(attribute='item') | map(attribute='key_for') | list
+         | zip(maint_arr_configs.results | map(attribute='content') | map('b64decode')
+         | map('regex_findall', '<ApiKey>([^<]+)</ApiKey>') | map('first') | list)) }}
+  no_log: true
+
+- name: Maintainerr - read current settings
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings"
+    return_content: true
+  register: maint_settings
+  no_log: true
+
+- name: Maintainerr - read the Plex auth status
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/test/plex/auth"
+    return_content: true
+  register: maint_plex_auth
+  no_log: true
+
+# Plex is the media server. The switch route is the supported way to change it (it clears the
+# old server's data). migrateRules keeps existing rule groups, so nothing is deleted.
+- name: Maintainerr - make Plex the media server
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/media-server/switch"
+    method: POST
+    body_format: json
+    body: { targetServerType: plex, migrateRules: true }
+    status_code: [201]
+    return_content: true
+  when: maint_settings.json.media_server_type | default('') != 'plex'
+  no_log: true
+
+# The token must be stored before the Plex host and port: Maintainerr refuses those saves otherwise.
+- name: Maintainerr - store the Plex token
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/plex/token"
+    method: POST
+    body_format: json
+    body: { plex_auth_token: "{{ maint_plex_token }}" }
+    status_code: [201]
+  when: maint_plex_auth.json.status | default('') != 'OK'
+  no_log: true
+
+- name: Maintainerr - read the Plex settings after the token step
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings"
+    return_content: true
+  register: maint_settings_after_token
+  no_log: true
+
+- name: Maintainerr - set the Plex host, port, and name when they differ
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings"
+    method: PATCH
+    body_format: json
+    body:
+      plex_name: "{{ plex_connect_name }}"
+      plex_hostname: "{{ plex_connect_host }}"
+      plex_port: "{{ plex_connect_port }}"
+      plex_ssl: 0
+      # Manual mode: use this host and port instead of Plex's discovered (plex.tv) address.
+      # Without it Maintainerr ignores the host and port. Numbers, not booleans: the API rejects true/false.
+      plex_manual_mode: 1
+    status_code: [200]
+    return_content: true
+  register: maint_plex_patch
+  failed_when: maint_plex_patch.json.status | default('') == 'NOK'
+  when: >-
+    (maint_settings_after_token.json.plex_hostname | default('')) != plex_connect_host
+    or (maint_settings_after_token.json.plex_port | default(0) | int) != plex_connect_port
+    or (maint_settings_after_token.json.plex_name | default('')) != plex_connect_name
+    or (maint_settings_after_token.json.plex_ssl | default(0) | int) != 0
+    or (maint_settings_after_token.json.plex_manual_mode | default(0) | int) != 1
+  no_log: true
+
+- name: Maintainerr - test the Plex connection
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/test/plex"
+    return_content: true
+  register: maint_plex_test
+  failed_when: maint_plex_test.json.status | default('') != 'OK'
+  no_log: true
+
+- name: Maintainerr - read the Seerr API key from its settings.json
+  ansible.builtin.slurp:
+    src: "{{ seerr_settings_file }}"
+  register: seerr_settings
+  no_log: true
+
+- name: Maintainerr - set the Seerr key fact
+  ansible.builtin.set_fact:
+    maint_seerr_key: "{{ (seerr_settings.content | b64decode | regex_findall('(?s)\"main\":\\s*\\{.*?\"apiKey\":\\s*\"([^\"]+)\"') + [''])[0] }}"
+  no_log: true
+
+- name: Maintainerr - fail if Seerr has no API key yet (finish Seerr's setup first)
+  ansible.builtin.assert:
+    that: maint_seerr_key | length > 0
+    fail_msg: "Seerr has no API key in {{ seerr_settings_file }}. Open Seerr and finish its setup, then run this again."
+  no_log: true
+
+# PATCH sets the URL and key (same route as Plex). Writing them again on each run is harmless.
+- name: Maintainerr - set the Seerr URL and key
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings"
+    method: PATCH
+    body_format: json
+    body: { seerr_url: "{{ maintainerr_seerr_url }}", seerr_api_key: "{{ maint_seerr_key }}" }
+    status_code: [200]
+    return_content: true
+  register: maint_seerr_patch
+  failed_when: maint_seerr_patch.json.status | default('') == 'NOK'
+  no_log: true
+
+- name: Maintainerr - test the Seerr connection
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/test/seerr"
+    method: POST
+    body_format: json
+    body: { url: "{{ maintainerr_seerr_url }}", api_key: "{{ maint_seerr_key }}" }
+    status_code: [201]
+    return_content: true
+  register: maint_seerr_test
+  failed_when: maint_seerr_test.json.status | default('') != 'OK'
+  no_log: true
+
+- name: Maintainerr - decrypt the qBittorrent login on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ apps_env_file }}
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: maint_apps_env
+  no_log: true
+
+- name: Maintainerr - set the qBittorrent login facts
+  ansible.builtin.set_fact:
+    maint_qbit_user: "{{ (maint_apps_env.stdout | regex_findall('(?m)^QBITTORRENT_USERNAME=(.*)$')) | first }}"
+    maint_qbit_password: "{{ (maint_apps_env.stdout | regex_findall('(?m)^QBITTORRENT_PASSWORD=(.*)$')) | first }}"
+  no_log: true
+
+- name: Maintainerr - read the download client settings
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/download-client"
+    return_content: true
+  register: maint_dl
+  no_log: true
+
+# The download client settings are written only when they differ (the GET returns the password in clear).
+- name: Maintainerr - test the qBittorrent connection
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/test/download-client"
+    method: POST
+    body_format: json
+    body:
+      download_client_type: qbittorrent
+      download_client_url: "{{ maintainerr_qbit_url }}"
+      download_client_username: "{{ maint_qbit_user }}"
+      download_client_password: "{{ maint_qbit_password }}"
+      download_client_delete_data: "{{ maintainerr_qbit_delete_data }}"
+      download_client_fallback_ratio: "{{ maintainerr_qbit_fallback_ratio }}"
+    status_code: [201]
+    return_content: true
+  register: maint_dl_test
+  failed_when: maint_dl_test.json.status | default('') != 'OK'
+  no_log: true
+
+- name: Maintainerr - save the qBittorrent download client when it differs
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/download-client"
+    method: POST
+    body_format: json
+    body:
+      download_client_type: qbittorrent
+      download_client_url: "{{ maintainerr_qbit_url }}"
+      download_client_username: "{{ maint_qbit_user }}"
+      download_client_password: "{{ maint_qbit_password }}"
+      download_client_delete_data: "{{ maintainerr_qbit_delete_data }}"
+      download_client_fallback_ratio: "{{ maintainerr_qbit_fallback_ratio }}"
+    status_code: [201]
+    return_content: true
+  register: maint_dl_save
+  failed_when: maint_dl_save.json.status | default('') == 'NOK'
+  when: >-
+    (maint_dl.json.download_client_type | default('')) != 'qbittorrent'
+    or (maint_dl.json.download_client_url | default('')) != maintainerr_qbit_url
+    or (maint_dl.json.download_client_username | default('')) != maint_qbit_user
+    or (maint_dl.json.download_client_password | default('')) != maint_qbit_password
+    or (maint_dl.json.download_client_delete_data | default(maintainerr_qbit_delete_data)) != maintainerr_qbit_delete_data
+  no_log: true
+
+- name: Maintainerr - Sonarr and Radarr connections
+  ansible.builtin.include_tasks: arr_instance.yml
+  loop: "{{ maintainerr_arr_apps }}"
+  loop_control:
+    loop_var: arr
+    label: "{{ arr.name }}"

@@ -1,0 +1,54 @@
+---
+# One Sonarr or Radarr instance in Maintainerr. Lists the saved instances, adds the one that is
+# missing, and fixes its API key if it changed. PUT replaces the whole entry, so the body is complete.
+- name: "{{ arr.name }} - list saved instances"
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/{{ arr.key_for }}"
+    return_content: true
+  register: maint_arr_list
+  no_log: true
+
+- name: "{{ arr.name }} - find the saved instance for {{ arr.url }}"
+  ansible.builtin.set_fact:
+    maint_arr_saved: "{{ maint_arr_list.json | selectattr('url', 'equalto', arr.url) | list }}"
+  no_log: true
+
+- name: "{{ arr.name }} - add the instance"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/{{ arr.key_for }}"
+    method: POST
+    body_format: json
+    body: { serverName: "{{ arr.name }}", url: "{{ arr.url }}", apiKey: "{{ maint_arr_keys[arr.key_for] }}" }
+    status_code: [201]
+    return_content: true
+  register: maint_arr_add
+  failed_when: maint_arr_add.json.status | default('') == 'NOK'
+  when: maint_arr_saved | length == 0
+  no_log: true
+
+- name: "{{ arr.name }} - update the API key when it changed"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/{{ arr.key_for }}/{{ maint_arr_saved[0].id }}"
+    method: PUT
+    body_format: json
+    body: { serverName: "{{ maint_arr_saved[0].serverName }}", url: "{{ arr.url }}", apiKey: "{{ maint_arr_keys[arr.key_for] }}" }
+    status_code: [200]
+    return_content: true
+  register: maint_arr_put
+  failed_when: maint_arr_put.json.status | default('') == 'NOK'
+  when: maint_arr_saved | length > 0 and maint_arr_saved[0].apiKey != maint_arr_keys[arr.key_for]
+  no_log: true
+
+- name: "{{ arr.name }} - test the connection"
+  check_mode: false  # read-only, so check runs can see the result
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ maintainerr_port }}/api/settings/test/{{ arr.key_for }}"
+    method: POST
+    body_format: json
+    body: { serverName: "{{ arr.name }}", url: "{{ arr.url }}", apiKey: "{{ maint_arr_keys[arr.key_for] }}" }
+    status_code: [201]
+    return_content: true
+  register: maint_arr_test
+  failed_when: maint_arr_test.json.status | default('') != 'OK'
+  no_log: true

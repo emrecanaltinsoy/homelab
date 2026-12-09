@@ -44,6 +44,16 @@
   roles:
     - jellyfin
 
+# Maintainerr: Plex, Sonarr, and Radarr connections through its API. Off by default, like
+# arr_wiring. Needs Plex signed in (it reads the token from Plex's config).
+- name: Wire Maintainerr to Plex, Sonarr, and Radarr
+  hosts: servarr
+  become: false
+  roles:
+    # Skipped in check mode: the container isn't started by a dry run, so there's no API to read.
+    - role: maintainerr_wiring
+      when: wire_apps | default(false) | bool and not ansible_check_mode
+
 # Fresh installs only: the Jellyfin wizard, its libraries, and Seerr's first admin.
 # Each step checks first, so this does nothing on the live host.
 - name: First-run setup for Jellyfin and Seerr (fresh installs only)
