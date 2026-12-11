@@ -10,7 +10,8 @@ The VM disk holds everything that isn't in git: app databases, logs, Pulse's enc
 |------|----------------|-----|
 | servarr VM (104) and other guests | `vault-backups` (nightly) | `vzdump` (full image, includes all data) |
 | Pulse data | `/docker/homelab/pulse/pulse-data` | included in the VM backup; also archive it |
-| Arr, Plex, Jellyfin configs | `/docker/homelab/media/arr`, `/docker/plex`, `/docker/jellyfin` | included in the VM backup |
+| Arr, Plex, Jellyfin, Seerr, Maintainerr configs | TrueNAS `/mnt/apps/homelab` (apps dataset) | not in the Proxmox backups. Use TrueNAS snapshots and replication, see [TrueNAS](truenas.md#after-cutover) |
+| Media | TrueNAS `/mnt/media/data` (media dataset) | not backed up yet. Set up TrueNAS snapshots and replication |
 | Tofu state | `infra/terraform.tfstate` (local, gitignored) | back up after every apply with `scripts/backup-tofu-state.sh` (copies to `~/Backups/homelab-tofu`) |
 | age private key | `~/.config/sops/age/keys.txt` | password manager (never in git) |
 
@@ -101,7 +102,7 @@ This recreates the VM and the stacks, but not the app data. In order:
 
 1. **VM:** `tofu apply` creates VM 104 from the cloud image if it's missing (see [Proxmox (OpenTofu)](infra.md#creating-servarr-from-scratch)). If the media LXC (100) is also missing, see [Creating the media LXC](infra.md#creating-the-media-lxc-from-scratch) first.
 2. **Passthrough:** add `hostpci0 = 0000:00:02` as `root@pam`.
-3. **Bootstrap and deploy:** `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K`. This sets up the user, Docker, the CIFS mount, the stacks, and the arr API keys.
+3. **Bootstrap and deploy:** `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K`. This sets up the user, Docker, the CIFS mount, and Pulse. The arr, Plex and Jellyfin stacks are on TrueNAS, see [TrueNAS](truenas.md).
 4. **Wiring:** follow the rebuild order in [Apps](apps.md#rebuild-order).
 5. **Manual steps:** listed in [Apps](apps.md#manual-steps).
 

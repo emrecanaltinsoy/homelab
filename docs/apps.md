@@ -58,7 +58,7 @@ The image is `latest`. Check the Maintainerr release notes after a pull, as with
 scripts/set-qbittorrent-password.py
 ```
 
-The script asks for the new password twice. Then it:
+qBittorrent runs on TrueNAS, so the script connects there over SSH, using `ansible/inventory/truenas.yml` (or `TRUENAS=user@address`). The script asks for the new password twice. Then it:
 
 1. Logs in to qBittorrent with the current password from sops. On a fresh install, it uses the temporary password from qBittorrent's logs.
 2. Sets the new password in qBittorrent.
@@ -70,10 +70,10 @@ It stops before changing anything if the login fails. Run it on a rebuild before
 
 ## Rebuild order
 
-1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K`.
+1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K` (servarr Pulse, media Samba), then `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e truenas_start=arr` (and `plex`, `jellyfin`, `maintainerr`).
 2. Set the qBittorrent password with `scripts/set-qbittorrent-password.py`.
-3. Wire the apps: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -e wire_apps=true`.
-4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun.
+3. Wire the apps: `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e wire_apps=true`.
+4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun. Steps 1 and 3 use the TrueNAS playbook for the arr stack.
 5. Do the manual steps below.
 
 ## Gitea (LXC 103)
@@ -183,7 +183,7 @@ These can't be automated yet, or need a person to sign in.
 
 - **iGPU passthrough** (Plex and Jellyfin hardware transcoding): add `hostpci0 = 0000:00:02` to VM 104 as `root@pam` in the Proxmox UI. The API token can't set it. Then restart the VM.
 - **Plex:** sign in and claim the server through plex.tv. Libraries point at `/data/movies`, `/data/shows`, and `/data/music`.
-- **Jellyfin and Seerr on a fresh install:** nothing to do. `media_first_run` runs the Jellyfin startup wizard, creates the admin and the Movies, Shows, and Music libraries, then sets Seerr up with the same admin. It only runs when Jellyfin's wizard isn't complete and Seerr isn't initialized. On a live host it does nothing. See [Deploy](deploy.md#roles).
+- **Jellyfin and Seerr on a fresh install:** `media_first_run` runs the Jellyfin startup wizard, creates the admin and the Movies, Shows, and Music libraries, then sets Seerr up with the same admin. Run it with `-e first_run=true` on the TrueNAS playbook, after Jellyfin and Seerr are up. It only does something when Jellyfin's wizard isn't complete and Seerr isn't initialized. On a live host it does nothing. See [Deploy](deploy.md#roles).
 - **Backups:** copy the archives off the host with `scripts/pull-backups.sh` (see [Backup and recovery](backup-recovery.md#copy-archives-off-the-host)).
 - **Network LXC (101):** the raw USB serial lines in its config were unused (NPM doesn't need them, and the devices aren't on the host). They were removed on Dec 5. The backup of the original config was deleted on Dec 7.
 - **Home Assistant (VM 105), SSH add-on:** install *Advanced SSH & Web Terminal* in the HA UI, set `ssh.authorized_keys` to your public key, `ssh.username` to `root`, and start it (see [Home Assistant from scratch](infra.md#home-assistant-from-scratch)). The API can't do this reliably.

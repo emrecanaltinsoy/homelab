@@ -98,7 +98,7 @@ Set `fresh_host=true` on a new Proxmox node. Then `tofu apply` creates what's mi
 After that, in order:
 
 1. Run `lxc-bootstrap.yml` for each new container: `-e ansible_user=root --limit <new-host>`.
-2. Run `site.yml` for servarr and the other plays.
+2. Run `site.yml` for servarr (Pulse) and the media LXC (Samba), and `truenas.yml` for the TrueNAS stacks.
 3. Restore the data from backup (media share, gitea, NPM, Home Assistant). The apply doesn't restore data.
 4. Do the manual steps in [Apps](apps.md#manual-steps).
 

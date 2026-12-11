@@ -104,9 +104,28 @@ The steps below are the ones that were run, in order. Each one was checked befor
    - **Jellyfin public URL:** `JELLYFIN_PublishedServerUrl` in `media/jellyfin/.env.sops` is set to `https://jellyfin.emrecanaltinsoy.com`. The Jellyfin UI's Published Server URI field is the one that applies, so check it under Dashboard → Networking. Local clients keep using the IP.
 7. After the verification period, clean up:
 
+## Fresh install
+
+On an empty TrueNAS, run these in order. Each step is skipped where it's already done, and existing configs and data are never overwritten.
+
+```bash
+ANS="ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K"
+$ANS                                  # folders, compose, .env, arr API keys for missing configs
+$ANS -e truenas_start=arr             # start the arr stack (add -e vpn_enabled=true with Gluetun)
+$ANS -e truenas_start=plex            # then sign in to Plex in the browser
+$ANS -e truenas_start=jellyfin
+$ANS -e first_run=true                # Jellyfin wizard, libraries, Seerr setup
+$ANS -e truenas_start=maintainerr
+$ANS -e wire_apps=true                # root folders, download clients, Maintainerr to Plex
+```
+
+The qBittorrent password is set separately with `scripts/set-qbittorrent-password.py` before the wiring (see [Apps](apps.md#changing-the-qbittorrent-password)). Plex needs its sign-in done by hand.
+
+The same sequence is in `scripts/fresh-host/20_truenas_stacks.sh`. It pauses after each stack so you can check it before the next one. Set `VPN=true` to use Gluetun.
+
 ## After cutover
 
-- Remove the `arr`, `plex` and `jellyfin` plays and roles from `ansible/site.yml` and `ansible/roles`, since they belong to servarr. Keep `pulse`.
+- Done: the servarr `arr`, `plex` and `jellyfin` roles are deleted. `arr_keys` and `media_first_run` now run on TrueNAS (see [Fresh install](#fresh-install)). `ansible/site.yml` only has Pulse and Samba, and `ansible/update.yml` updates only Pulse on servarr. The TrueNAS stacks are updated by `update.yml` with the TrueNAS inventory.
 - Remove the stopped containers on servarr: `docker compose down` in `/docker/homelab/media/arr`, `/docker/plex` and `/docker/jellyfin`.
 - Remove the media LXC (100) and its `vault` volume. Delete only after you confirm.
 - Set up TrueNAS snapshots and replication for `media/data` and `apps`. Until then, the media has no backup.

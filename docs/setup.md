@@ -4,25 +4,33 @@ Back to [README](../README.md). Next: [Deploy](deploy.md).
 
 ## Layout
 
-Stacks on the `servarr` VM (VM 104, `<servarr-ip>`). The arr, Plex, Jellyfin, Seerr and Maintainerr stacks now run on TrueNAS (see [TrueNAS](truenas.md)). Pulse stays on servarr. The stopped copies of the old stacks stay on servarr until the cleanup:
+The media stacks run on TrueNAS (arr, Plex, Jellyfin, Seerr, Maintainerr), see [TrueNAS](truenas.md). Servarr (VM 104, `<servarr-ip>`) runs Pulse only, plus the stopped copies of the old stacks until the cleanup.
+
+On servarr:
 
 ```bash
-/docker/homelab            # compose + .env per stack, written by Ansible
-├── media
-│   └── arr                # compose.yml, .env, compose.gluetun.yml; app configs
-└── pulse                  # compose.yml (data: pulse-data/)
+/docker/homelab/pulse      # compose.yml, .env, pulse-data/
+/docker/homelab/media/arr  # old stack, stopped (remove after the cleanup)
+/docker/plex               # old stack, stopped
+/docker/jellyfin           # old stack, stopped
+```
 
-/docker/plex               # compose.yml, .env (data: plex/, tautulli/, overseer/)
-/docker/jellyfin           # compose.yml, .env (data: config/)
+On TrueNAS (`<truenas-ip>`), pool datasets:
 
-/data                      # CIFS share from the media LXC (<media-ip>)
+```bash
+/mnt/apps/homelab          # apps dataset: compose.yml, .env and app configs per stack
+├── media/arr
+├── plex
+└── jellyfin
+
+/mnt/media/data            # media dataset, mounted in every stack as /data
 ├── downloads
 ├── movies
 ├── music
 └── shows
 ```
 
-Stacks keep their existing data directories. Ansible only writes `compose.yml` and `.env` in each stack directory.
+Ansible writes `compose.yml` and `.env` in each stack folder on TrueNAS. The app configs and data stay where they are.
 
 ## Requirements
 

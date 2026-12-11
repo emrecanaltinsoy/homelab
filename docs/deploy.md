@@ -11,9 +11,9 @@ ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --check --diff -K
 ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K                  # apply
 ```
 
-Plays run in this order: `bootstrap` (servarr), `pulse`, `arr_keys` (fresh installs only), `arr`, `plex`, `jellyfin`, `media_first_run` (fresh installs only), and `samba` (media LXC).
+Plays run in this order: `bootstrap` (servarr), `pulse` (servarr), and `samba` (media LXC).
 
-> **Don't run `site.yml` until the old servarr plays are removed.** The `arr`, `plex` and `jellyfin` plays here start the old servarr stacks again, next to the TrueNAS ones. They're kept only as the rollback path. Remove them after the verification period (see [TrueNAS](truenas.md#after-cutover)).
+The arr, Plex, Jellyfin, Seerr and Maintainerr stacks run on TrueNAS. Deploy and wire them with `ansible/truenas.yml`, see [TrueNAS](truenas.md#stack-preparation-done).
 
 ## TrueNAS stacks
 
@@ -24,7 +24,18 @@ ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K --check
 ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K                  # apply
 ```
 
-The `truenas_stacks` role is in `ansible/roles/truenas_stacks/`. Its paths and IDs are in its `vars/main.yml`. Start the stacks only at the cutover (see [TrueNAS](truenas.md#cutover-planned)).
+The `truenas_stacks` role is in `ansible/roles/truenas_stacks/`. Its paths and IDs are in its `vars/main.yml`.
+
+Each run prepares the stacks. These options add one step per run:
+
+| Option | What it does |
+|--------|--------------|
+| `-e truenas_start=arr\|plex\|jellyfin\|maintainerr` | Start one stack. Check it before the next |
+| `-e first_run=true` | Jellyfin wizard, libraries and Seerr setup. Fresh installs only |
+| `-e wire_apps=true` | Wire the apps through their APIs |
+| `-e vpn_enabled=true` | Run the arr stack with Gluetun |
+
+The full fresh-install sequence is in [TrueNAS](truenas.md#fresh-install), and `scripts/fresh-host/20_truenas_stacks.sh` runs it step by step.
 
 A new container needs a one-time bootstrap (creates the admin user). Run `ansible/lxc-bootstrap.yml` with `--limit <new-host>` before `site.yml`: as root with `-e ansible_user=root` on a new container, or as the admin user with `-K` on an existing one. See [Proxmox](infra.md#fresh-host). It isn't part of `site.yml`.
 
@@ -34,45 +45,43 @@ A new container needs a one-time bootstrap (creates the admin user). Run `ansibl
 |------|-------|-------|
 | `bootstrap` | servarr | User, SSH key, Docker (if missing), base packages, QuickSync drivers, Samba credentials, `/data` CIFS entry |
 | `pulse` | `pulse/compose.yml` | Data kept in `/docker/homelab/pulse/pulse-data` |
-| `arr_keys` | arr config files | Writes each app's `config.xml` (and Bazarr's `config.yaml`) with its API key, only on fresh installs |
-| `arr` | `media/arr/` | Old servarr stack. Checks `/data` is CIFS before starting. Remove after the cutover, see the warning above |
 | `truenas_stacks` | `media/arr`, `media/plex`, `media/jellyfin` on TrueNAS | Prepares folders, compose files and `.env` under `/mnt/apps/homelab`, with `PUID`/`PGID` 568 and `DATA_DIR`. Doesn't start the stacks. Run with `ansible/truenas.yml`, see [TrueNAS](truenas.md) |
+| `arr_keys` | TrueNAS arr config files | Writes each app's `config.xml` (and Bazarr's `config.yaml`) with its API key, only where the file is missing. Runs on every `truenas.yml` run, so it only does something on a fresh install |
+| `media_first_run` | Jellyfin and Seerr APIs on TrueNAS | Fresh installs only (`-e first_run=true`, after both are up): Jellyfin wizard, admin, libraries under `/data`, Seerr's first sign-in. Each step checks first. Logins from `ansible/secrets/apps.env.sops` |
 | `arr_wiring` | arr APIs on TrueNAS | Root folders, download clients, and Prowlarr links. Run from `ansible/truenas.yml` with `-e wire_apps=true`. See [Apps](apps.md) |
 | `maintainerr_wiring` | Maintainerr API on TrueNAS | Plex (TrueNAS address) as the media server, Sonarr and Radarr connections. Run from `ansible/truenas.yml` with `-e wire_apps=true`. See [Apps](apps.md#maintainerr) |
-| `plex` | `media/plex/compose.yml` | Old servarr stack, see the warning above. Tautulli stays off (see below) |
-| `jellyfin` | `media/jellyfin/compose.yml` | Old servarr stack, see the warning above |
 | `samba` | media LXC (100), not a compose stack | Serves `/data` only. Sets the top level of `/data` to the admin user (not recursive). Password from `ansible/secrets/smb.env.sops` |
-| `media_first_run` | Jellyfin and Seerr APIs | Fresh installs only: Jellyfin wizard, admin, libraries (Movies, Shows, Music under `/data`), and Seerr's first admin and initialize. Each step checks first. Logins from `ansible/secrets/apps.env.sops` |
 | `container_bootstrap` | containers (media, network, gitea, homepage) | Creates the admin user. Run once per container with `ansible/lxc-bootstrap.yml --limit <host>`, not part of `site.yml`. See [Proxmox](infra.md#fresh-host) |
-| `homepage` | homepage LXC (107), compose stack in `/opt/homepage` | Docker, and the pinned Homepage image. Machines and services are generated from the inventory and `roles/homepage/vars/main.yml`. Runs with `ansible/homepage.yml`, not `site.yml`. See [Apps](apps.md#homepage-lxc-107) |
+| `homepage` | homepage LXC (107), compose stack in `/opt/homepage` | Docker, and the pinned Homepage image. Machines and services are generated from the inventory and `roles/homepage/vars/main.yml`. Runs with `ansible/homepage.yml` and both inventories (`-i pve.yml -i truenas.yml`), not `site.yml`. See [Apps](apps.md#homepage-lxc-107) |
 
 Before writing files, each role backs up the existing `compose.yml` and `.env` on the host as `*~` files.
 
+
 ## Arr stack and VPN
 
-The arr stack runs without Gluetun by default. To use the VPN:
+The arr stack on TrueNAS runs without Gluetun by default. To use the VPN:
 
 1. Fill in the VPN values in `media/arr/.env.sops` (WireGuard keys, `VPN_SERVICE_PROVIDER`, `FIREWALL_VPN_INPUT_PORTS`).
-2. Run the playbook with `-e vpn_enabled=true`. This adds `compose.gluetun.yml`, and the wiring uses `gluetun` as the host name for qBittorrent and Prowlarr.
+2. Run `ansible/truenas.yml` with `-e vpn_enabled=true`. This adds `compose.gluetun.yml`, and the wiring uses `gluetun` as the host name for qBittorrent and Prowlarr.
 
-The role default is in `ansible/roles/arr/vars/main.yml`.
+The role default is in `ansible/roles/truenas_stacks/vars/main.yml`.
 
 ## Tautulli
 
-Tautulli is defined in `media/plex/compose.yml` behind the `tautulli` profile, so it doesn't start with the playbook. Start it on the server with:
+Tautulli is defined in `media/plex/compose.yml` behind the `tautulli` profile, so it doesn't start with the playbook. Start it on TrueNAS with:
 
 ```bash
-cd /docker/plex && docker compose --profile tautulli up -d
+cd /mnt/apps/homelab/plex && sudo docker compose --profile tautulli up -d
 ```
 
 
 ## Updating
 
-`ansible/update.yml` updates apt packages on servarr, media, network, gitea and homepage, and pulls and recreates the Docker stacks on servarr, network and homepage. Run it by hand from the repo root:
+`ansible/update.yml` updates apt packages on servarr, media, network, gitea and homepage. It pulls and recreates the Docker stacks on servarr (Pulse), TrueNAS (arr, Plex, Jellyfin), network and homepage. The TrueNAS part needs the TrueNAS inventory too. Run it by hand from the repo root:
 
 ```bash
-ansible-playbook -i ansible/inventory/pve.yml ansible/update.yml -K --check   # dry run (Docker pulls are skipped)
-ansible-playbook -i ansible/inventory/pve.yml ansible/update.yml -K
+ansible-playbook -i ansible/inventory/pve.yml -i ansible/inventory/truenas.yml ansible/update.yml -K --check   # dry run (Docker pulls are skipped)
+ansible-playbook -i ansible/inventory/pve.yml -i ansible/inventory/truenas.yml ansible/update.yml -K
 ```
 
 - It never reboots on its own. A host that needs one is reported. Add `-e update_reboot=true --limit <host>` to reboot it.

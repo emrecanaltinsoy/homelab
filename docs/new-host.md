@@ -27,12 +27,12 @@ Use this when moving to a new network, a new Proxmox node, or a new machine. Eac
 | Media LXC template | `infra/variables.tf` (`debian_template_url`, `debian_template_file`) | Debian 12 template, `debian-12-standard_12.12-1` | Used to build the containers. Check the version on `download.proxmox.com` before changing it. |
 | Backup pull script | `scripts/pull-backups.sh` | `pve_address` from the node's tfvars; `REMOTE_DIR` from the Tofu output `backup_path` | Override with `PVE_HOST`, `REMOTE_DIR`, `DEST`. |
 | Tofu state backup | `scripts/backup-tofu-state.sh` | `~/Backups/homelab-tofu` | Override with `DEST`. Run after every apply. |
-| Password script | `scripts/set-qbittorrent-password.py` | servarr address from the node's inventory | Override with `SERVARR`. |
+| Password script | `scripts/set-qbittorrent-password.py` | TrueNAS address from `ansible/inventory/truenas.yml` | Override with `TRUENAS=user@address`. |
 | iGPU | VM 104 (manual) | `0000:00:02` | Add as `root@pam`; the API token can't set it. |
 | Jellyfin public URL | `media/jellyfin/.env` | blank by default; the live `.env` has its address | Set it to the address clients use. Leave it blank on a new node if you don't need it. |
 | Docker network | `ARR_SUBNET_PREFIX` in `media/arr/.env.sops` | default `172.69.0` (`172.69.0.0/24`) | Only change if it clashes with your network. The first three octets are the prefix; the container IPs keep their last octet. |
 | VPN | `media/arr/.env.sops` | empty (VPN off) | Fill in WireGuard values and set `-e vpn_enabled=true`. |
-| App data paths | `ansible/roles/*/vars/main.yml` | `/docker/homelab/...`, `/docker/plex`, `/docker/jellyfin` | Only change if the data lives elsewhere. |
+| App data paths | `ansible/roles/*/vars/main.yml` | TrueNAS: `/mnt/apps/homelab/...`, media at `/mnt/media/data` (`ansible/roles/truenas_stacks/vars/main.yml`) | Only change if the data lives elsewhere. |
 
 After changing values, check with `ansible-playbook ... --check --diff -K` and `tofu -chdir=infra plan -var-file=envs/<node>.tfvars`.
 
@@ -64,11 +64,12 @@ export NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST=true
 | 12 | `12_bootstrap_media.sh` | Workstation (Ansible) | Bootstrap the media container (admin user) |
 | 13 | `13_bootstrap_network.sh` | Workstation (Ansible) | Bootstrap the network container |
 | 14 | `14_bootstrap_gitea.sh` | Workstation (Ansible) | Bootstrap the gitea container |
-| 15 | `15_deploy_site.sh` | Workstation (Ansible) | Deploy all services (`site.yml`, asks for sudo) |
-| 16 | `16_set_qbittorrent_password.sh` | Workstation | Set the qBittorrent password (`SERVARR=emrecan@<servarr-ip>`) |
-| 17 | `17_wire_arr_apps.sh` | Workstation (Ansible) | Wire the arr apps through their APIs |
+| 15 | `15_deploy_site.sh` | Workstation (Ansible) | Deploy Pulse on servarr and Samba on media (`site.yml`, asks for sudo) |
+| 16 | `16_set_qbittorrent_password.sh` | Workstation | Set the qBittorrent password on TrueNAS (uses `ansible/inventory/truenas.yml`) |
+| 17 | `17_wire_arr_apps.sh` | Workstation (Ansible) | Wire the arr apps through their APIs on TrueNAS |
 | 18 | `18_bootstrap_homepage.sh` | Workstation (Ansible) | Bootstrap the homepage container (admin user) |
-| 19 | `19_deploy_homepage.sh` | Workstation (Ansible) | Install Homepage and its config. Run last, after the services |
+| 19 | `19_deploy_homepage.sh` | Workstation (Ansible) | Install Homepage and its config. Run last, after the services. Needs both inventories |
+| 20 | `20_truenas_stacks.sh` | Workstation (Ansible) | The TrueNAS stacks (arr, Plex, Jellyfin, Seerr, Maintainerr) and the wiring, one stack per step with a pause to check each. Needs `ansible/inventory/truenas.yml`. See [TrueNAS](truenas.md#fresh-install) |
 
 Steps 4, 11, 12 to 14 need the generated inventory, `ansible/inventory/<node>.yml`. Create it with `python3 scripts/gen-inventory.py <node>` after step 8 (the first `tofu apply`). The addresses come from `infra/envs/<node>.tfvars`, and they must match the router reservations for the MACs in the `guests` output. The new guests must be running for steps 11 to 14.
 
