@@ -1,18 +1,36 @@
 ---
-# TrueNAS stacks (arr, plex, jellyfin, maintainerr). With no truenas_start, this only prepares
-# the host. To start a stack at cutover, one per run, checking each before the next:
-#   -e truenas_start=arr  then  -e truenas_start=plex  then  -e truenas_start=jellyfin
-#   then  -e truenas_start=maintainerr
-# Run with the truenas inventory: ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K
+# TrueNAS stacks (arr, plex, jellyfin, maintainerr). Run with the truenas inventory:
+#   ansible-playbook -i inventory/truenas.yml truenas.yml -K [options]
+#
+# Every run prepares the stacks and seeds missing arr config files (existing files are never
+# touched). Options, one per run:
+#   -e truenas_start=arr|plex|jellyfin|maintainerr   start one stack (check each before the next)
+#   -e first_run=true       Jellyfin wizard, libraries and Seerr setup. Fresh installs only, after
+#                           Jellyfin and Seerr are up. Each step checks first.
+#   -e wire_apps=true       wire the apps through their APIs (Maintainerr to Plex, arr clients)
+#   -e vpn_enabled=true     run the arr stack with Gluetun
+#
+# Fresh install, in order: this playbook (prepare), truenas_start=arr, plex, jellyfin, then
+# first_run=true, then maintainerr and wire_apps=true. See docs/truenas.md.
+- name: Seed arr API keys into missing config files (fresh installs)
+  hosts: truenas
+  become: true
+  roles:
+    - arr_keys
+
 - name: Prepare and start the stacks on TrueNAS
   hosts: truenas
   become: true
   roles:
     - truenas_stacks
 
-# Connects Maintainerr, Plex and the arr apps through their APIs. Off by default, like the
-# servarr version. Needs the stacks running. Run once after the stacks start:
-#   -e wire_apps=true
+- name: First-run setup for Jellyfin and Seerr (fresh installs only, after they are up)
+  hosts: truenas
+  become: false
+  roles:
+    - role: media_first_run
+      when: first_run | default(false) | bool
+
 - name: Wire the apps on TrueNAS (root folders, download clients, Maintainerr to Plex)
   hosts: truenas
   become: true

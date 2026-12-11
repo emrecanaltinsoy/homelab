@@ -1,5 +1,8 @@
 ---
-arr_root: /docker/homelab/media/arr
+arr_root: /mnt/apps/homelab/media/arr   # TrueNAS
+# Owner of the config files: the container user on TrueNAS (568, see roles/truenas_stacks/vars).
+arr_owner: 568
+arr_group: 568
 # app directory name -> sops variable holding its API key
 arr_apps:
   sonarr: SONARR_API_KEY

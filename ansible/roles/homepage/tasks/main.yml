@@ -53,7 +53,7 @@
     - "{{ homepage_dir }}/config"
 
 # The arr and Bazarr keys are read from the live apps on TrueNAS, so they always match the apps.
-# Nothing is stored in git. The config dir is the same as arr_dir in roles/arr/vars.
+# Nothing is stored in git. The config dir is the same as arr_root in roles/arr_keys/vars.
 - name: Read the API keys from the live app configs on TrueNAS
   ansible.builtin.slurp:
     src: "{{ item }}"

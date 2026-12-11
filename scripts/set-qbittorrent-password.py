@@ -2,19 +2,19 @@
 """Set the qBittorrent WebUI password and update everything that stores it.
 
 What it does:
-  1. Logs in to qBittorrent on servarr with the current password from
+  1. Logs in to qBittorrent on TrueNAS with the current password from
      ansible/secrets/apps.env.sops. On a fresh install (no password set yet),
      it uses the temporary password qBittorrent prints in its logs.
   2. Sets the new password in qBittorrent.
   3. Updates the qBittorrent download client in Sonarr, Radarr, Lidarr, and
-     Prowlarr (API keys are read from each app's config.xml on servarr).
+     Prowlarr (API keys are read from each app's config.xml on TrueNAS).
   4. Re-encrypts the new value into ansible/secrets/apps.env.sops.
 
 Usage (new password is read from the terminal, never from the command line):
   scripts/set-qbittorrent-password.py
 
-Needs: sops (with ~/.config/sops/age/keys.txt), ssh access to servarr, and
-python3 on servarr (installed by the bootstrap role).
+Needs: sops (with ~/.config/sops/age/keys.txt), ssh access to TrueNAS
+(ansible/inventory/truenas.yml), and python3 on TrueNAS (included in TrueNAS).
 """
 import base64
 import getpass
@@ -31,28 +31,24 @@ SECRETS = REPO / "ansible" / "secrets" / "apps.env.sops"
 AGE_KEY = os.environ.get("SOPS_AGE_KEY_FILE", str(Path.home() / ".config/sops/age/keys.txt"))
 
 
-def servarr_target():
-    """user@address of servarr. SERVARR overrides it; otherwise read the node's generated inventory."""
-    if os.environ.get("SERVARR"):
-        return os.environ["SERVARR"]
-    node = os.environ.get("NODE", "pve")
-    inventory = REPO / "ansible" / "inventory" / f"{node}.yml"
+def truenas_target():
+    """user@address of TrueNAS. TRUENAS overrides it; otherwise read ansible/inventory/truenas.yml."""
+    if os.environ.get("TRUENAS"):
+        return os.environ["TRUENAS"]
+    inventory = REPO / "ansible" / "inventory" / "truenas.yml"
     if not inventory.exists():
-        sys.exit(f"{inventory} not found. Run scripts/gen-inventory.py {node} after tofu apply, or set SERVARR=user@address.")
+        sys.exit(f"{inventory} not found. See docs/truenas.md, or set TRUENAS=user@address.")
     out = subprocess.run(
-        ["ansible-inventory", "-i", str(inventory), "--host", "servarr"],
+        ["ansible-inventory", "-i", str(inventory), "--host", "truenas"],
         check=True, capture_output=True, text=True,
     ).stdout
-    address = json.loads(out)["ansible_host"]
-    admin = re.search(r"^admin_user:\s*(\S+)", (REPO / "ansible" / "group_vars" / "all.yml").read_text(), re.M)
-    if not admin:
-        sys.exit("admin_user is not set in ansible/group_vars/all.yml")
-    return f"{admin.group(1)}@{address}"
+    host = json.loads(out)
+    return f"{host['ansible_user']}@{host['ansible_host']}"
 
 
-SERVARR = servarr_target()
+TRUENAS = truenas_target()
 
-# Runs on servarr. Reads its input JSON from stdin.
+# Runs on TrueNAS. Reads its input JSON from stdin.
 REMOTE = r'''
 import http.cookiejar, json, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 inp = json.load(sys.stdin)
@@ -60,7 +56,7 @@ QB = "http://127.0.0.1:8080"
 ARR = {"sonarr": (8989, "v3"), "radarr": (7878, "v3"), "lidarr": (8686, "v1"), "prowlarr": (9696, "v1")}
 
 def key(app):
-    xml = open(f"/docker/homelab/media/arr/{app}/config.xml").read()
+    xml = open(f"/mnt/apps/homelab/media/arr/{app}/config.xml").read()
     return re.search(r"<ApiKey>([^<]+)</ApiKey>", xml).group(1)
 
 def qb_login(user, pw):
@@ -160,7 +156,7 @@ def main() -> int:
     # The remote code travels as base64 in the command line; the password only goes over stdin.
     code_b64 = base64.b64encode(REMOTE.encode()).decode()
     remote_cmd = f'python3 -c "$(echo {code_b64} | base64 -d)"'
-    proc = subprocess.run(["ssh", SERVARR, remote_cmd],
+    proc = subprocess.run(["ssh", TRUENAS, remote_cmd],
                           input=payload, capture_output=True, text=True)
     try:
         result = json.loads(proc.stdout.strip().splitlines()[-1])

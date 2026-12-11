@@ -3,8 +3,8 @@
   ansible.builtin.file:
     path: "{{ arr_root }}/{{ app.key }}"
     state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
+    owner: "{{ arr_owner }}"
+    group: "{{ arr_group }}"
 
 - name: "{{ app.key }}: check for existing config.xml"
   ansible.builtin.stat:
@@ -16,6 +16,8 @@
     src: config.xml.j2
     dest: "{{ arr_root }}/{{ app.key }}/config.xml"
     mode: "0644"
+    owner: "{{ arr_owner }}"
+    group: "{{ arr_group }}"
   vars:
     arr_api_key: "{{ (arr_keys_env.stdout | regex_findall('(?m)^' ~ app.value ~ '=(.*)$')) | first }}"
   no_log: true

@@ -23,8 +23,8 @@
   ansible.builtin.file:
     path: "{{ arr_root }}/bazarr/config"
     state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
+    owner: "{{ arr_owner }}"
+    group: "{{ arr_group }}"
 
 - name: Bazarr - check for existing config.yaml
   ansible.builtin.stat:
@@ -36,6 +36,8 @@
     src: bazarr-config.yaml.j2
     dest: "{{ arr_root }}/bazarr/config/config.yaml"
     mode: "0644"
+    owner: "{{ arr_owner }}"
+    group: "{{ arr_group }}"
   vars:
     arr_api_key: "{{ (arr_keys_env.stdout | regex_findall('(?m)^BAZARR_API_KEY=(.*)$')) | first }}"
   no_log: true
