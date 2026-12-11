@@ -32,4 +32,7 @@ if [ "${#hosts[@]}" -gt 0 ]; then
 fi
 
 cd "$REPO"
-exec ansible-playbook -i "ansible/inventory/$NODE.yml" ansible/update.yml -K "${check[@]}" "${limit[@]}"
+inventories=(-i "ansible/inventory/$NODE.yml")
+# The TrueNAS stacks are in their own inventory (gitignored, see docs/truenas.md).
+if [[ -f ansible/inventory/truenas.yml ]]; then inventories+=(-i ansible/inventory/truenas.yml); fi
+exec ansible-playbook "${inventories[@]}" ansible/update.yml -K "${check[@]}" "${limit[@]}"

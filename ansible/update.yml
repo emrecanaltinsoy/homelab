@@ -32,20 +32,58 @@
         msg: "{{ inventory_hostname }} needs a reboot. Run again with -e update_reboot=true --limit {{ inventory_hostname }}, or reboot it yourself."
       when: update_reboot_flag.stat.exists and not (update_reboot | default(false) | bool)
 
-- name: Update Docker images on servarr (VM 104)
+- name: Update Docker images on servarr (VM 104, Pulse only)
   hosts: servarr
   become: true
   vars_files:
     - roles/pulse/vars/main.yml
-    - roles/arr/vars/main.yml
-    - roles/plex/vars/main.yml
-    - roles/jellyfin/vars/main.yml
   vars:
     update_stacks:
       - { name: pulse, dir: "{{ pulse_dir }}", files: [compose.yml] }
-      - { name: arr, dir: "{{ arr_dir }}", files: "{{ ['compose.yml'] + (['compose.gluetun.yml'] if vpn_enabled else []) }}" }
-      - { name: plex, dir: "{{ plex_dir }}", files: [compose.yml] }
-      - { name: jellyfin, dir: "{{ jellyfin_dir }}", files: [compose.yml] }
+  tasks:
+    - name: Image list before the update
+      ansible.builtin.command: docker images --format "{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }} {{ '{{' }}.ID{{ '}}' }}"
+      register: update_images_before
+      changed_when: false
+      check_mode: false
+
+    - name: Pull and recreate each stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ item.dir }}"
+        files: "{{ item.files }}"
+        pull: always
+        state: present
+      loop: "{{ update_stacks }}"
+      loop_control:
+        label: "{{ item.name }}"
+      environment:
+        TZ: "{{ timezone }}"
+
+    - name: Image list after the update
+      ansible.builtin.command: docker images --format "{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }} {{ '{{' }}.ID{{ '}}' }}"
+      register: update_images_after
+      changed_when: false
+      check_mode: false
+
+    - name: Show the images that changed
+      ansible.builtin.debug:
+        msg: "{{ update_images_after.stdout_lines | difference(update_images_before.stdout_lines) }}"
+
+    - name: Remove dangling images left by the update
+      ansible.builtin.command: docker image prune -f
+      changed_when: false
+
+- name: Update Docker images on TrueNAS (arr, Plex, Jellyfin)
+  # Needs the TrueNAS inventory too: -i ansible/inventory/pve.yml -i ansible/inventory/truenas.yml
+  hosts: truenas
+  become: true
+  vars_files:
+    - roles/truenas_stacks/vars/main.yml
+  vars:
+    update_stacks:
+      - { name: arr, dir: "{{ truenas_apps_dir }}/media/arr", files: "{{ ['compose.yml'] + (['compose.gluetun.yml'] if vpn_enabled | bool else []) }}" }
+      - { name: plex, dir: "{{ truenas_apps_dir }}/plex", files: [compose.yml] }
+      - { name: jellyfin, dir: "{{ truenas_apps_dir }}/jellyfin", files: [compose.yml] }
   tasks:
     - name: Image list before the update
       ansible.builtin.command: docker images --format "{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }} {{ '{{' }}.ID{{ '}}' }}"

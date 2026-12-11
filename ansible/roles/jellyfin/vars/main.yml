@@ -1,3 +1,0 @@
----
-jellyfin_dir: /docker/jellyfin
-data_mount: /data

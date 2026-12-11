@@ -1,5 +1,0 @@
----
-arr_dir: /docker/homelab/media/arr
-data_mount: /data
-# Set to true to run the stack with Gluetun (compose.yml + compose.gluetun.yml).
-vpn_enabled: false

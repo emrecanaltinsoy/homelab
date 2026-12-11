@@ -1,4 +1,7 @@
 ---
+# Servarr (Pulse only), and the media LXC (Samba for the old /data share).
+# The arr, Plex, Jellyfin, Seerr and Maintainerr stacks run on TrueNAS now. They're deployed with
+# ansible/truenas.yml, and their wiring and updates run from there too.
 - name: Bootstrap servarr host (user, Docker, CIFS mount)
   hosts: servarr
   become: true
@@ -11,72 +14,9 @@
   roles:
     - pulse
 
-- name: Seed arr API keys (fresh installs only)
-  hosts: servarr
-  become: false
-  roles:
-    - arr_keys
-
-- name: Deploy arr stack on servarr
-  hosts: servarr
-  become: false
-  roles:
-    - arr
-
-# Off by default: the live servarr has its own apps and logins. Run it on a rebuild with
-# ansible-playbook ... -e wire_apps=true
-- name: Wire arr apps through their APIs (root folders, download clients, Prowlarr)
-  hosts: servarr
-  become: false
-  roles:
-    - role: arr_wiring
-      when: wire_apps | default(false) | bool
-
-- name: Deploy Plex on servarr
-  hosts: servarr
-  become: false
-  roles:
-    - plex
-
-- name: Deploy Jellyfin on servarr
-  hosts: servarr
-  become: false
-  roles:
-    - jellyfin
-
-# Maintainerr: Plex, Sonarr, and Radarr connections through its API. Off by default, like
-# arr_wiring. Needs Plex signed in (it reads the token from Plex's config).
-- name: Wire Maintainerr to Plex, Sonarr, and Radarr
-  hosts: servarr
-  become: false
-  roles:
-    # Skipped in check mode: the container isn't started by a dry run, so there's no API to read.
-    - role: maintainerr_wiring
-      when: wire_apps | default(false) | bool and not ansible_check_mode
-
-# Fresh installs only: the Jellyfin wizard, its libraries, and Seerr's first admin.
-# Each step checks first, so this does nothing on the live host.
-- name: First-run setup for Jellyfin and Seerr (fresh installs only)
-  hosts: servarr
-  become: false
-  roles:
-    - media_first_run
-
 - name: Configure Samba on the media LXC
   hosts: media
   become: true
   roles:
     - samba
-
-- name: Deploy Nginx Proxy Manager on the network LXC
-  hosts: network
-  become: true
-  roles:
-    - network
-
-- name: Deploy Gitea on the gitea LXC
-  hosts: gitea
-  become: true
-  roles:
-    - gitea
 

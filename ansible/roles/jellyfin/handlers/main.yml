@@ -1,9 +1,0 @@
----
-- name: Redeploy jellyfin
-  # Compose reads TZ from the environment first, so this wins over the TZ in the .env.
-  environment:
-    TZ: "{{ timezone }}"
-  community.docker.docker_compose_v2:
-    project_src: "{{ jellyfin_dir }}"
-    state: present
-    recreate: auto
