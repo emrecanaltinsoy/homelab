@@ -52,9 +52,9 @@
     - "{{ homepage_dir }}"
     - "{{ homepage_dir }}/config"
 
-# The arr and Bazarr keys are read from the live apps on servarr, so they always match the apps.
+# The arr and Bazarr keys are read from the live apps on TrueNAS, so they always match the apps.
 # Nothing is stored in git. The config dir is the same as arr_dir in roles/arr/vars.
-- name: Read the API keys from the live servarr app configs
+- name: Read the API keys from the live app configs on TrueNAS
   ansible.builtin.slurp:
     src: "{{ item }}"
   loop:
@@ -63,7 +63,7 @@
     - "{{ homepage_arr_config_dir }}/lidarr/config.xml"
     - "{{ homepage_arr_config_dir }}/prowlarr/config.xml"
     - "{{ homepage_arr_config_dir }}/bazarr/config/config.yaml"
-  delegate_to: servarr
+  delegate_to: truenas
   become: false
   register: homepage_key_files
   no_log: true
@@ -83,7 +83,7 @@
   ansible.builtin.assert:
     that:
       - homepage_keys.values() | select('equalto', '') | list | length == 0
-    fail_msg: "A widget API key is missing from the servarr app configs. Check the apps are set up and their config files exist."
+    fail_msg: "A widget API key is missing from the TrueNAS app configs. Check the apps are set up and their config files exist."
 
 - name: Read the qBittorrent login and the PVE token from apps.env.sops
   ansible.builtin.command:

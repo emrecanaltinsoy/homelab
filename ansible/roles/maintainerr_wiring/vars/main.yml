@@ -1,16 +1,16 @@
 ---
 # Maintainerr: connect Plex (media server) and Sonarr and Radarr through its settings API.
 # Runs after the stack is up. Off by default, like arr_wiring (-e wire_apps=true).
-arr_dir: /docker/homelab/media/arr        # same as roles/arr/vars
-plex_dir: /docker/plex                     # same as roles/plex/vars
-maintainerr_port: 6246                     # published on servarr
+arr_dir: /mnt/apps/homelab/media/arr   # TrueNAS, same as roles/arr_wiring/vars
+plex_dir: /mnt/apps/homelab/plex       # TrueNAS
+maintainerr_port: 6246                     # published on TrueNAS
 # Plex keeps its settings (including the admin token) in its config volume. The linuxserver image
-# maps /config to ./plex in the stack, so this is the file on servarr.
+# maps /config to ./plex in the stack, so this is the file on TrueNAS.
 plex_prefs_file: "{{ plex_dir }}/plex/Library/Application Support/Plex Media Server/Preferences.xml"
-# Plex runs with network_mode: host, so Maintainerr (on servarrnetwork) reaches it at the servarr LAN address.
-plex_connect_host: "{{ hostvars['servarr'].ansible_host }}"
+# Plex runs with network_mode: host on TrueNAS, so Maintainerr (on servarrnetwork) reaches it at the TrueNAS LAN address.
+plex_connect_host: "{{ ansible_host }}"
 plex_connect_port: 32400
-plex_connect_name: servarr
+plex_connect_name: truenas
 # Seerr (requests) runs on servarrnetwork. Its API key is in its settings.json (main.apiKey).
 maintainerr_seerr_url: "http://seerr:5055"
 seerr_settings_file: "{{ arr_dir }}/jellyseerr/settings.json"

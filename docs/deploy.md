@@ -11,7 +11,20 @@ ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --check --diff -K
 ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K                  # apply
 ```
 
-Plays run in this order: `bootstrap` (servarr), `pulse`, `arr_keys` (fresh installs only), `arr`, `arr_wiring` (only with `-e wire_apps=true`, see [Apps](apps.md)), `plex`, `jellyfin`, `maintainerr_wiring` (only with `-e wire_apps=true`), `media_first_run` (fresh installs only), and `samba` (media LXC).
+Plays run in this order: `bootstrap` (servarr), `pulse`, `arr_keys` (fresh installs only), `arr`, `plex`, `jellyfin`, `media_first_run` (fresh installs only), and `samba` (media LXC).
+
+> **Don't run `site.yml` until the old servarr plays are removed.** The `arr`, `plex` and `jellyfin` plays here start the old servarr stacks again, next to the TrueNAS ones. They're kept only as the rollback path. Remove them after the verification period (see [TrueNAS](truenas.md#after-cutover)).
+
+## TrueNAS stacks
+
+The TrueNAS stacks have their own playbook. It prepares the stacks (folders, compose files, `.env`) and doesn't start them. Use the TrueNAS inventory, which is gitignored (see [TrueNAS](truenas.md#setup-done)):
+
+```bash
+ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K --check --diff   # preview
+ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K                  # apply
+```
+
+The `truenas_stacks` role is in `ansible/roles/truenas_stacks/`. Its paths and IDs are in its `vars/main.yml`. Start the stacks only at the cutover (see [TrueNAS](truenas.md#cutover-planned)).
 
 A new container needs a one-time bootstrap (creates the admin user). Run `ansible/lxc-bootstrap.yml` with `--limit <new-host>` before `site.yml`: as root with `-e ansible_user=root` on a new container, or as the admin user with `-K` on an existing one. See [Proxmox](infra.md#fresh-host). It isn't part of `site.yml`.
 
@@ -22,11 +35,12 @@ A new container needs a one-time bootstrap (creates the admin user). Run `ansibl
 | `bootstrap` | servarr | User, SSH key, Docker (if missing), base packages, QuickSync drivers, Samba credentials, `/data` CIFS entry |
 | `pulse` | `pulse/compose.yml` | Data kept in `/docker/homelab/pulse/pulse-data` |
 | `arr_keys` | arr config files | Writes each app's `config.xml` (and Bazarr's `config.yaml`) with its API key, only on fresh installs |
-| `arr` | `media/arr/` | Checks `/data` is CIFS before starting |
-| `arr_wiring` | arr APIs | Root folders, download clients, and Prowlarr links. See [Apps](apps.md) |
-| `maintainerr_wiring` | Maintainerr API | Plex as the media server, Sonarr and Radarr connections. Only with `-e wire_apps=true`. See [Apps](apps.md#maintainerr) |
-| `plex` | `media/plex/compose.yml` | Tautulli stays off (see below) |
-| `jellyfin` | `media/jellyfin/compose.yml` | |
+| `arr` | `media/arr/` | Old servarr stack. Checks `/data` is CIFS before starting. Remove after the cutover, see the warning above |
+| `truenas_stacks` | `media/arr`, `media/plex`, `media/jellyfin` on TrueNAS | Prepares folders, compose files and `.env` under `/mnt/apps/homelab`, with `PUID`/`PGID` 568 and `DATA_DIR`. Doesn't start the stacks. Run with `ansible/truenas.yml`, see [TrueNAS](truenas.md) |
+| `arr_wiring` | arr APIs on TrueNAS | Root folders, download clients, and Prowlarr links. Run from `ansible/truenas.yml` with `-e wire_apps=true`. See [Apps](apps.md) |
+| `maintainerr_wiring` | Maintainerr API on TrueNAS | Plex (TrueNAS address) as the media server, Sonarr and Radarr connections. Run from `ansible/truenas.yml` with `-e wire_apps=true`. See [Apps](apps.md#maintainerr) |
+| `plex` | `media/plex/compose.yml` | Old servarr stack, see the warning above. Tautulli stays off (see below) |
+| `jellyfin` | `media/jellyfin/compose.yml` | Old servarr stack, see the warning above |
 | `samba` | media LXC (100), not a compose stack | Serves `/data` only. Sets the top level of `/data` to the admin user (not recursive). Password from `ansible/secrets/smb.env.sops` |
 | `media_first_run` | Jellyfin and Seerr APIs | Fresh installs only: Jellyfin wizard, admin, libraries (Movies, Shows, Music under `/data`), and Seerr's first admin and initialize. Each step checks first. Logins from `ansible/secrets/apps.env.sops` |
 | `container_bootstrap` | containers (media, network, gitea, homepage) | Creates the admin user. Run once per container with `ansible/lxc-bootstrap.yml --limit <host>`, not part of `site.yml`. See [Proxmox](infra.md#fresh-host) |

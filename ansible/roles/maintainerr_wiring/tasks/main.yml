@@ -27,7 +27,7 @@
 - name: Maintainerr - fail if Plex has no token yet (claim Plex first)
   ansible.builtin.assert:
     that: maint_plex_token | length > 0
-    fail_msg: "Plex is not signed in on servarr (no PlexOnlineToken in {{ plex_prefs_file }}). Sign in to Plex, then run this again."
+    fail_msg: "Plex is not signed in on TrueNAS (no PlexOnlineToken in {{ plex_prefs_file }}). Sign in to Plex, then run this again."
   no_log: true
 
 - name: Maintainerr - read the Sonarr and Radarr API keys from their config.xml

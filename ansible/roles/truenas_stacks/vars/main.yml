@@ -1,0 +1,29 @@
+---
+# TrueNAS host (ansible/inventory/truenas.yml). Stack configs live on the apps dataset, the
+# media dataset holds /data. Both are ZFS datasets on the TrueNAS pool.
+truenas_apps_dir: /mnt/apps/homelab
+truenas_data_dir: /mnt/media/data
+# Container user on TrueNAS. This is the mapall user of the NFS export (apps, 568).
+truenas_puid: 568
+truenas_pgid: 568
+# Where each stack's files live, relative to truenas_apps_dir.
+truenas_stack_dirs:
+  arr: media/arr
+  plex: plex
+  jellyfin: jellyfin
+# Set true to run the arr stack with Gluetun (compose.yml + compose.gluetun.yml).
+vpn_enabled: false
+# Which stack to start: arr, plex, jellyfin or maintainerr. Empty means prepare only.
+# Start them one at a time at cutover, checking each before the next (see plans/).
+truenas_start: ""
+# Services in the arr stack, without Maintainerr (it starts separately, after Plex).
+arr_services:
+  - deunhealth
+  - qbittorrent
+  - prowlarr
+  - sonarr
+  - radarr
+  - lidarr
+  - bazarr
+  - flaresolverr
+  - seerr

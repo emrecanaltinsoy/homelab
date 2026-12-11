@@ -1,0 +1,23 @@
+---
+# TrueNAS stacks (arr, plex, jellyfin, maintainerr). With no truenas_start, this only prepares
+# the host. To start a stack at cutover, one per run, checking each before the next:
+#   -e truenas_start=arr  then  -e truenas_start=plex  then  -e truenas_start=jellyfin
+#   then  -e truenas_start=maintainerr
+# Run with the truenas inventory: ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K
+- name: Prepare and start the stacks on TrueNAS
+  hosts: truenas
+  become: true
+  roles:
+    - truenas_stacks
+
+# Connects Maintainerr, Plex and the arr apps through their APIs. Off by default, like the
+# servarr version. Needs the stacks running. Run once after the stacks start:
+#   -e wire_apps=true
+- name: Wire the apps on TrueNAS (root folders, download clients, Maintainerr to Plex)
+  hosts: truenas
+  become: true
+  roles:
+    - role: arr_wiring
+      when: wire_apps | default(false) | bool
+    - role: maintainerr_wiring
+      when: wire_apps | default(false) | bool and not ansible_check_mode

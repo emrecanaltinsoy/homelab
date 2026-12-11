@@ -16,9 +16,12 @@ services:
       - 32400:32400
     devices:
       - /dev/dri:/dev/dri # QuickSync
+    group_add: # TrueNAS: video (card0) and render (renderD128), see docs/truenas.md
+      - "44"
+      - "107"
     volumes:
       - ./plex:/config
-      - /data:/data
+      - ${DATA_DIR:-/data}:/data
     restart: unless-stopped
 
   #  overseerr:

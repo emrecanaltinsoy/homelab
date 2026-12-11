@@ -16,14 +16,14 @@ The arr API keys (`SONARR_API_KEY` and so on) are in `ansible/secrets/arr.env.so
 
 ## Arr API keys
 
-On a fresh install, the `arr_keys` role writes each app's `config.xml` (and Bazarr's `config.yaml`) with its key from `arr.env.sops`, before the app starts. Existing configs are not touched. The live apps use their own keys, which differ from `arr.env.sops`, so that file is not the source for live keys. The Homepage widgets read the live keys from the app configs on servarr. To rotate a live key, change it in the app's UI (Settings → General → Security). Homepage picks it up on the next playbook run.
+On a fresh install, the `arr_keys` role writes each app's `config.xml` (and Bazarr's `config.yaml`) with its key from `arr.env.sops`, before the app starts. Existing configs are not touched. The live apps use their own keys, which differ from `arr.env.sops`, so that file is not the source for live keys. The Homepage widgets read the live keys from the app configs on TrueNAS. To rotate a live key, change it in the app's UI (Settings → General → Security). Homepage picks it up on the next playbook run.
 
 ## API wiring (`arr_wiring`)
 
-The wiring connects the apps through their APIs. It's off by default, so the live servarr isn't changed. Run it on a rebuild with:
+The wiring connects the apps through their APIs. It's off by default. The arr stack and Maintainerr run on TrueNAS now, so the wiring runs there:
 
 ```bash
-ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -e wire_apps=true
+ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e wire_apps=true
 ```
 
 It adds:
@@ -43,7 +43,7 @@ Host names: the containers reach each other by container name (`qbittorrent`, `p
 
 The `maintainerr_wiring` role (`-e wire_apps=true`) connects it through its settings API:
 
-- **Plex** as the media server. The token is read from Plex's `Preferences.xml` on servarr (`/docker/plex/plex/Library/Application Support/Plex Media Server/`). The host is the servarr LAN address, port 32400, plain HTTP. Plex must be signed in first, or the role stops with a message.
+- **Plex** as the media server. The token is read from Plex's `Preferences.xml` on TrueNAS (`/mnt/apps/homelab/plex/plex/Library/Application Support/Plex Media Server/`). The host is the TrueNAS LAN address, port 32400, plain HTTP. Plex must be signed in first, or the role stops with a message.
 - **Sonarr** (`http://sonarr:8989`) and **Radarr** (`http://radarr:7878`). The keys come from each app's `config.xml`, and the role fixes a key that changed.
 - **qBittorrent** (`http://qbittorrent:8080`, or `gluetun` with the VPN): the download client, the same instance Sonarr and Radarr use. The login comes from `apps.env.sops`. Deleting download data is off (`maintainerr_qbit_delete_data` in `roles/maintainerr_wiring/vars/main.yml`). Turn it on only if you don't cross-seed.
 - **Seerr** (`http://seerr:5055`). The key is read from Seerr's `settings.json` (`main.apiKey`). Seerr must be set up first, or the role stops with a message. The URL and key are written on each run.
@@ -154,13 +154,13 @@ Dashboard for the homelab: every machine (with its VM or container ID and addres
 - **Version:** Homepage runs `ghcr.io/gethomepage/homepage:latest`, like the other stacks. `ansible/update.yml` pulls new versions (see [Deploy](deploy.md#updating)).
 - **Host names:** Homepage rejects any Host header it doesn't know, so it answers "Host validation failed" through the proxy. Add the name you open it at to `homepage_extra_allowed_hosts` in `ansible/roles/homepage/vars/main.yml` (currently `homepage.emrecanaltinsoy.com`), then run `ansible/homepage.yml`.
 - **Config:** `services.yaml`, `settings.yaml`, and `widgets.yaml` under `/opt/homepage/config`, written by Ansible on every run. Edit the lists in `roles/homepage/vars/main.yml`, not the files on the host.
-- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, media 100, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml`. Each machine shows a ping status. The Proxmox node also shows the cluster widget (VM and container counts, node CPU and memory).
-- **Services:** web UIs on servarr, network, gitea, and Home Assistant. Each entry's status badge comes from `siteMonitor`, which must be a full URL. Plex is checked at `/identity` and the arr apps at `/ping`, because their front pages need a login and would show as errors. Tautulli is left out because it stays off (see [Deploy](deploy.md#tautulli)).
+- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, TrueNAS, media 100, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml` and `ansible/inventory/truenas.yml`. Each machine shows a ping status. The Proxmox node also shows the cluster widget (VM and container counts, node CPU and memory).
+- **Services:** web UIs on TrueNAS (media and arr apps), servarr (Pulse), network, gitea, and Home Assistant. Each entry's status badge comes from `siteMonitor`, which must be a full URL. Plex is checked at `/identity` and the arr apps at `/ping`, because their front pages need a login and would show as errors. Tautulli is left out because it stays off (see [Deploy](deploy.md#tautulli)).
 - **Troubleshooting:** a red ERROR badge means the check failed, not necessarily that the service is down. Test the check from the Homepage container with `docker exec homepage node -e` and `fetch('http://localhost:3000/api/siteMonitor?groupName=<group>&serviceName=<name>')`. Set `LOG_LEVEL: debug` in the compose file to see the reason in the logs.
 - **Access:** `http://<homepage-ip>:3000`. The allowed hosts are set in the compose file, so the address you use must be in that list.
 - **Docker socket:** not mounted. The dashboard doesn't use Docker widgets. Adding the socket would give the container root-level access to the host.
 - **Widgets:** live stats from the apps, set in `homepage_services` (`widget:` entries in `roles/homepage/vars/main.yml`):
-  - qBittorrent, Prowlarr, Sonarr, Radarr, Lidarr, Bazarr. The arr and Bazarr keys are read from the live app configs on servarr at deploy time, so they always match the apps. Nothing is stored in git.
+  - qBittorrent, Prowlarr, Sonarr, Radarr, Lidarr, Bazarr. The arr and Bazarr keys are read from the live app configs on TrueNAS at deploy time, so they always match the apps. Nothing is stored in git.
   - Proxmox node (cluster widget). It uses the read-only token `homepage@pve!dashboard` (`PVEAuditor` role on `/`). Its ID and secret are in `ansible/secrets/apps.env.sops` as `HOMEPAGE_PVE_TOKEN_ID` and `HOMEPAGE_PVE_TOKEN_SECRET`. To rotate it: create a new token with `pveum user token add homepage@pve <name> --privsep 1`, grant `PVEAuditor` to it, put the new secret in sops, and re-run the playbook.
   - The secrets go to `/opt/homepage/.env` (mode 0600), which the compose file loads. Homepage reads them through `{{HOMEPAGE_VAR_*}}` placeholders in the config.
   - Not yet: Jellyfin and Seerr. Add a key to `apps.env.sops` (`JELLYFIN_API_KEY` from Dashboard, API Keys; `SEERR_API_KEY` from Settings, General), then a `widget:` entry with `type: jellyfin` or `seerr` and the matching `HOMEPAGE_VAR_*` line in `templates/env.j2`.

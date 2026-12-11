@@ -7,7 +7,7 @@ homepage_port: 3000                  # published on the host
 # address you open through the proxy. Without it Homepage answers "Host validation failed".
 homepage_extra_allowed_hosts:
   - homepage.emrecanaltinsoy.com
-homepage_arr_config_dir: /docker/homelab/media/arr   # same as arr_dir in roles/arr/vars (live servarr configs)
+homepage_arr_config_dir: /mnt/apps/homelab/media/arr   # TrueNAS, same as arr_wiring (roles/arr_wiring/vars)
 # Patterns that pull the API key out of the arr configs (XML) and Bazarr's config (YAML).
 homepage_xml_key_regex: '<ApiKey>([^<]+)</ApiKey>'
 homepage_yaml_key_regex: '(?m)^\s*apikey:\s*["'']?([^"''\s]+)'
@@ -17,6 +17,7 @@ homepage_yaml_key_regex: '(?m)^\s*apikey:\s*["'']?([^"''\s]+)'
 homepage_machines:
   - { name: "Proxmox (pve)", kind: "PVE node", id: "-", host: "{{ hostvars['pve'].ansible_host }}", href: "https://{{ hostvars['pve'].ansible_host }}:8006" }
   - { name: "servarr", kind: "VM 104", id: 104, host: "{{ hostvars['servarr'].ansible_host }}", href: "" }
+  - { name: "truenas", kind: "NAS", id: "-", host: "{{ hostvars['truenas'].ansible_host }}", href: "https://{{ hostvars['truenas'].ansible_host }}" }
   - { name: "media", kind: "LXC 100", id: 100, host: "{{ hostvars['media'].ansible_host }}", href: "" }
   - { name: "network", kind: "LXC 101", id: 101, host: "{{ hostvars['network'].ansible_host }}", href: "http://{{ hostvars['network'].ansible_host }}:81" }
   - { name: "gitea", kind: "LXC 103", id: 103, host: "{{ hostvars['gitea'].ansible_host }}", href: "http://{{ hostvars['gitea'].ansible_host }}:3000" }
@@ -28,18 +29,18 @@ homepage_machines:
 homepage_services:
   - group: Media
     entries:
-      - { name: Jellyfin, host: servarr, port: 8096, icon: jellyfin.png, description: "Movies, shows, music" }
-      - { name: Plex, host: servarr, port: 32400, check: /identity, icon: plex.png, description: "Media server" }
-      - { name: Seerr, host: servarr, port: 5055, icon: overseerr.png, description: "Requests" }
+      - { name: Jellyfin, host: truenas, port: 8096, icon: jellyfin.png, description: "Movies, shows, music" }
+      - { name: Plex, host: truenas, port: 32400, check: /identity, icon: plex.png, description: "Media server" }
+      - { name: Seerr, host: truenas, port: 5055, icon: overseerr.png, description: "Requests" }
   - group: Downloads and arr
     entries:
-      - { name: qBittorrent, host: servarr, port: 8080, icon: qbittorrent.png, description: "Torrent client", widget: { type: qbittorrent, user: HOMEPAGE_VAR_QBITTORRENT_USERNAME, pass: HOMEPAGE_VAR_QBITTORRENT_PASSWORD } }
-      - { name: Prowlarr, host: servarr, port: 9696, check: /ping, icon: prowlarr.png, description: "Indexers", widget: { type: prowlarr, key: HOMEPAGE_VAR_PROWLARR_KEY } }
-      - { name: Sonarr, host: servarr, port: 8989, check: /ping, icon: sonarr.png, description: "Shows", widget: { type: sonarr, key: HOMEPAGE_VAR_SONARR_KEY } }
-      - { name: Radarr, host: servarr, port: 7878, check: /ping, icon: radarr.png, description: "Movies", widget: { type: radarr, key: HOMEPAGE_VAR_RADARR_KEY } }
-      - { name: Lidarr, host: servarr, port: 8686, check: /ping, icon: lidarr.png, description: "Music", widget: { type: lidarr, key: HOMEPAGE_VAR_LIDARR_KEY } }
-      - { name: Bazarr, host: servarr, port: 6767, icon: bazarr.png, description: "Subtitles", widget: { type: bazarr, key: HOMEPAGE_VAR_BAZARR_KEY } }
-      - { name: Maintainerr, host: servarr, port: 6246, icon: maintainerr.png, description: "Media cleanup" }
+      - { name: qBittorrent, host: truenas, port: 8080, icon: qbittorrent.png, description: "Torrent client", widget: { type: qbittorrent, user: HOMEPAGE_VAR_QBITTORRENT_USERNAME, pass: HOMEPAGE_VAR_QBITTORRENT_PASSWORD } }
+      - { name: Prowlarr, host: truenas, port: 9696, check: /ping, icon: prowlarr.png, description: "Indexers", widget: { type: prowlarr, key: HOMEPAGE_VAR_PROWLARR_KEY } }
+      - { name: Sonarr, host: truenas, port: 8989, check: /ping, icon: sonarr.png, description: "Shows", widget: { type: sonarr, key: HOMEPAGE_VAR_SONARR_KEY } }
+      - { name: Radarr, host: truenas, port: 7878, check: /ping, icon: radarr.png, description: "Movies", widget: { type: radarr, key: HOMEPAGE_VAR_RADARR_KEY } }
+      - { name: Lidarr, host: truenas, port: 8686, check: /ping, icon: lidarr.png, description: "Music", widget: { type: lidarr, key: HOMEPAGE_VAR_LIDARR_KEY } }
+      - { name: Bazarr, host: truenas, port: 6767, icon: bazarr.png, description: "Subtitles", widget: { type: bazarr, key: HOMEPAGE_VAR_BAZARR_KEY } }
+      - { name: Maintainerr, host: truenas, port: 6246, icon: maintainerr.png, description: "Media cleanup" }
   - group: Infrastructure
     entries:
       - { name: Pulse, host: servarr, port: 7655, icon: pulse.png, description: "Monitoring" }

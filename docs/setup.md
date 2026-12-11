@@ -4,7 +4,7 @@ Back to [README](../README.md). Next: [Deploy](deploy.md).
 
 ## Layout
 
-Stacks on the `servarr` VM (VM 104, `<servarr-ip>`):
+Stacks on the `servarr` VM (VM 104, `<servarr-ip>`). The arr, Plex, Jellyfin, Seerr and Maintainerr stacks now run on TrueNAS (see [TrueNAS](truenas.md)). Pulse stays on servarr. The stopped copies of the old stacks stay on servarr until the cleanup:
 
 ```bash
 /docker/homelab            # compose + .env per stack, written by Ansible
@@ -38,7 +38,7 @@ On `servarr`:
 
 - SSH key login for the Ansible user (`emrecan`)
 - Docker and Docker Compose (the bootstrap role installs them if missing)
-- `/data` as an automounted CIFS share in `/etc/fstab` (the bootstrap role writes this). The playbooks fail if it isn't CIFS.
+- `/data` as an automounted CIFS share in `/etc/fstab` (the bootstrap role writes this). Only needed for the old servarr stacks until the cleanup. Pulse doesn't use it.
 
 On the media LXC (100):
 

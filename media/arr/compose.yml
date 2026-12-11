@@ -36,7 +36,7 @@ services:
       - TORRENTING_PORT=${FIREWALL_VPN_INPUT_PORTS}
     volumes:
       - ./qbittorrent:/config
-      - /data:/data
+      - ${DATA_DIR:-/data}:/data
     ports:
       - 8080:8080
       - 6881:6881
@@ -100,7 +100,7 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./sonarr:/config
-      - /data:/data
+      - ${DATA_DIR:-/data}:/data
     ports:
       - 8989:8989
     networks:
@@ -120,7 +120,7 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./radarr:/config
-      - /data:/data
+      - ${DATA_DIR:-/data}:/data
     ports:
       - 7878:7878
     networks:
@@ -136,7 +136,7 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./lidarr:/config
-      - /data:/data
+      - ${DATA_DIR:-/data}:/data
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
@@ -160,7 +160,7 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ./bazarr:/config
-      - /data:/data
+      - ${DATA_DIR:-/data}:/data
     ports:
       - 6767:6767
     networks:
@@ -201,7 +201,7 @@ services:
       - TZ=${TZ}
     volumes:
       - ./maintainerr:/opt/data
-      - /data:/data # same path as Sonarr and Radarr, so the leftover-folder cleanup can match
+      - ${DATA_DIR:-/data}:/data # same path as Sonarr and Radarr, so the leftover-folder cleanup can match
     ports:
       - 6246:6246
     networks:
@@ -233,6 +233,7 @@ services:
     image: ghcr.io/seerr-team/seerr:latest
     init: true
     container_name: seerr
+    user: "${PUID}:${PGID}" # the image's own user can't write the config folder on TrueNAS (568)
     environment:
       - PUID=${PUID}
       - PGID=${PGID}

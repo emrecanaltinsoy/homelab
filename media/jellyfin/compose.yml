@@ -11,9 +11,12 @@ services:
       - JELLYFIN_PublishedServerUrl=${JELLYFIN_PublishedServerUrl} #Change to your domain or IP
     volumes:
       - ./config:/config
-      - /data:/data
+      - ${DATA_DIR:-/data}:/data
     devices:
       - /dev/dri:/dev/dri #Use for Intel QuickSync
+    group_add: # TrueNAS: video (card0) and render (renderD128), see docs/truenas.md
+      - "44"
+      - "107"
     ports:
       - 8096:8096
       - 7359:7359/udp #Service Discovery

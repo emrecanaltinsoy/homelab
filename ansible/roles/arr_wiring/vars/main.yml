@@ -1,5 +1,5 @@
 ---
-arr_root: /docker/homelab/media/arr
+arr_root: /mnt/apps/homelab/media/arr   # TrueNAS (see docs/truenas.md)
 # Set with -e vpn_enabled=true when running the stack with Gluetun.
 vpn_enabled: false
 # Container that answers for qBittorrent and Prowlarr (Gluetun when VPN is on).

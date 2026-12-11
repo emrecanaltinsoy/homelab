@@ -1,0 +1,115 @@
+---
+# TrueNAS stacks (arr, plex, jellyfin). Prepares the host only: directories, compose files and
+# .env. Nothing is started here. Containers start in the cutover, after the copy is verified
+# and the servarr stacks are stopped (see docs/deploy.md).
+
+- name: Check the media dataset is mounted (ZFS filesystem)
+  ansible.builtin.shell: findmnt -n -o FSTYPE -T {{ truenas_data_dir }} | tail -n 1
+  args:
+    executable: /bin/bash
+  register: truenas_data_fstype
+  check_mode: false  # read-only; a check run should still verify the dataset
+  changed_when: false
+  failed_when: truenas_data_fstype.stdout != "zfs"
+
+- name: Ensure the stack directories exist, owned by the container user
+  ansible.builtin.file:
+    path: "{{ truenas_apps_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ truenas_puid }}"
+    group: "{{ truenas_pgid }}"
+    mode: "0775"
+  loop:
+    - media/arr
+    - media/arr/bazarr
+    - media/arr/gluetun
+    - media/arr/jellyseerr
+    - media/arr/lidarr
+    - media/arr/maintainerr
+    - media/arr/prowlarr
+    - media/arr/qbittorrent
+    - media/arr/radarr
+    - media/arr/sonarr
+    - plex
+    - jellyfin
+
+- name: Sync compose files from repo
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../{{ item.src }}"
+    dest: "{{ truenas_apps_dir }}/{{ item.dest }}"
+    mode: "0664"
+    owner: "{{ truenas_puid }}"
+    group: "{{ truenas_pgid }}"
+    backup: true
+  loop:
+    - { src: media/arr/compose.yml, dest: media/arr/compose.yml }
+    - { src: media/arr/compose.gluetun.yml, dest: media/arr/compose.gluetun.yml }
+    - { src: media/plex/compose.yml, dest: plex/compose.yml }
+    - { src: media/jellyfin/compose.yml, dest: jellyfin/compose.yml }
+  when: item.dest != 'media/arr/compose.gluetun.yml' or vpn_enabled | bool
+
+- name: Decrypt the stack envs on the controller
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../media/{{ item }}/.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false  # read-only; lets check runs see the decrypted env
+  changed_when: false
+  register: truenas_envs
+  loop: [arr, plex, jellyfin]
+  no_log: true
+
+- name: Write the stack .env files on TrueNAS (PUID/PGID/DATA_DIR overridden for TrueNAS)
+  ansible.builtin.template:
+    src: stack.env.j2
+    dest: "{{ truenas_apps_dir }}/{{ truenas_stack_dirs[item.item] }}/.env"
+    mode: "0600"
+    owner: "{{ truenas_puid }}"
+    group: "{{ truenas_pgid }}"
+    backup: true
+  loop: "{{ truenas_envs.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  no_log: true
+
+- name: Report what is ready
+  ansible.builtin.debug:
+    msg: >-
+      Stacks under {{ truenas_apps_dir }}. Started: {{ truenas_start | default('none', true) }}.
+      Start one stack per run with -e truenas_start=arr|plex|jellyfin|maintainerr.
+
+- name: Start the arr stack on TrueNAS (truenas_start=arr)
+  environment:
+    TZ: "{{ timezone }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ truenas_apps_dir }}/media/arr"
+    files: "{{ ['compose.yml'] + (['compose.gluetun.yml'] if vpn_enabled | bool else []) }}"
+    services: "{{ arr_services + (['gluetun'] if vpn_enabled | bool else []) }}"
+    state: present
+  when: truenas_start == 'arr'
+
+- name: Start Plex on TrueNAS (truenas_start=plex)
+  environment:
+    TZ: "{{ timezone }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ truenas_apps_dir }}/plex"
+    state: present
+  when: truenas_start == 'plex'
+
+- name: Start Jellyfin on TrueNAS (truenas_start=jellyfin)
+  environment:
+    TZ: "{{ timezone }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ truenas_apps_dir }}/jellyfin"
+    state: present
+  when: truenas_start == 'jellyfin'
+
+- name: Start Maintainerr on TrueNAS (truenas_start=maintainerr, after Plex is up)
+  environment:
+    TZ: "{{ timezone }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ truenas_apps_dir }}/media/arr"
+    files: "{{ ['compose.yml'] + (['compose.gluetun.yml'] if vpn_enabled | bool else []) }}"
+    services: [maintainerr]
+    state: present
+  when: truenas_start == 'maintainerr'

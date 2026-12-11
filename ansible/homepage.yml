@@ -1,6 +1,7 @@
 # Homepage dashboard (LXC 107). Lists every machine and web UI from the inventory and the
 # role's vars. Run after the services are deployed, so their addresses are final.
-#   ansible-playbook -i ansible/inventory/<node>.yml ansible/homepage.yml -K
+# It also reads the app keys from TrueNAS, so it needs the TrueNAS inventory too:
+#   ansible-playbook -i inventory/<node>.yml -i inventory/truenas.yml homepage.yml -K
 - name: Deploy Homepage on the homepage LXC
   hosts: homepage
   become: true

@@ -11,6 +11,7 @@ Infrastructure and app stacks for the homelab. Proxmox guests are managed with O
 | [Proxmox (OpenTofu)](docs/infra.md) | Guests managed by Tofu, API token, state, creating servarr and the media LXC |
 | [Backup and recovery](docs/backup-recovery.md) | Nightly backups, copying them off the host, restore, rebuild |
 | [Apps](docs/apps.md) | App logins, API wiring, changing the qBittorrent password, manual steps |
+| [TrueNAS](docs/truenas.md) | Datasets, the media copy from pve, and the move of the media stacks to TrueNAS |
 | [New host](docs/new-host.md) | Every value tied to this machine, and the rebuild order |
 
 Start with [Setup](docs/setup.md) if you're new to the repo. When moving to a new machine, go to [New host](docs/new-host.md).
