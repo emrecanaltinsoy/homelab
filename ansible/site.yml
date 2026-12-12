@@ -1,8 +1,7 @@
 ---
-# Servarr (Pulse only). The media stacks run on TrueNAS, see truenas.yml.
-# The arr, Plex, Jellyfin, Seerr and Maintainerr stacks run on TrueNAS now. They're deployed with
-# ansible/truenas.yml, and their wiring and updates run from there too.
-- name: Bootstrap servarr host (user, Docker, CIFS mount)
+# Servarr (Pulse only), NPM on network and Gitea on gitea. The media stacks run on TrueNAS, see
+# ansible/truenas.yml.
+- name: Bootstrap servarr host (user, Docker)
   hosts: servarr
   become: true
   roles:
@@ -13,4 +12,16 @@
   become: false
   roles:
     - pulse
+
+- name: Deploy Nginx Proxy Manager on the network LXC
+  hosts: network
+  become: true
+  roles:
+    - network
+
+- name: Deploy Gitea on the gitea LXC
+  hosts: gitea
+  become: true
+  roles:
+    - gitea
 
