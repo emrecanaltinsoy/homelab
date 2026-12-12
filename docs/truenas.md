@@ -2,7 +2,7 @@
 
 Back to [README](../README.md). Previous: [Setup](setup.md). The stacks themselves are deployed with [Deploy](deploy.md#truenas-stacks).
 
-TrueNAS (25.10, `192.168.1.132`) runs the arr stack, Plex, Jellyfin, Seerr and Maintainerr. It holds the media, so these apps don't read `/data` over the network. Pulse stays on servarr.
+TrueNAS (25.10, `<truenas-ip>`) runs the arr stack, Plex, Jellyfin, Seerr and Maintainerr. It holds the media, so these apps don't read `/data` over the network. Pulse stays on servarr.
 
 ## Layout
 
@@ -22,14 +22,14 @@ Keep `media/data` as one dataset. Sonarr and Radarr hardlink from `downloads` in
    - Password login over SSH is off. The account keeps a password for the web UI and for `sudo`.
 4. **SSH service:** running and set to start automatically.
 5. **Docker:** `docker compose` v2 is available over SSH. Only the default networks exist, so `172.69.0.0/24` is free for the arr stack.
-6. **Workstation:** check the new host key fingerprint on TrueNAS (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`), then clear the old one with `ssh-keygen -R 192.168.1.132`.
+6. **Workstation:** check the new host key fingerprint on TrueNAS (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`), then clear the old one with `ssh-keygen -R <truenas-ip>`.
 7. **Ansible inventory:** `ansible/inventory/truenas.yml` (gitignored, so it isn't in git):
 
    ```yaml
    all:
      hosts:
        truenas:
-         ansible_host: 192.168.1.132
+         ansible_host: <truenas-ip>
          ansible_user: emrecan
          ansible_python_interpreter: /usr/bin/python3
    ```
@@ -42,7 +42,7 @@ Run on the pve host as root. The source is the media volume (`/vault/subvol-100-
 
 ```bash
 mkdir -p /mnt/truenas-data
-mount -t nfs 192.168.1.132:/mnt/media/data /mnt/truenas-data
+mount -t nfs <truenas-ip>:/mnt/media/data /mnt/truenas-data
 rsync -rltH --numeric-ids --info=progress2 /vault/subvol-100-disk-0/ /mnt/truenas-data/
 ```
 
@@ -98,9 +98,9 @@ The steps below are the ones that were run, in order. Each one was checked befor
    ```
 
 6. Repoint the consumers at TrueNAS:
-   - **Seerr:** change the Plex and Jellyfin hosts in Seerr's settings from servarr to `192.168.1.132`. Its Sonarr and Radarr connections use the `172.69.0.x` addresses, which still work on TrueNAS. Seerr keeps these in its own database, so this is a UI step.
+   - **Seerr:** change the Plex and Jellyfin hosts in Seerr's settings from servarr to `<truenas-ip>`. Its Sonarr and Radarr connections use the `172.69.0.x` addresses, which still work on TrueNAS. Seerr keeps these in its own database, so this is a UI step.
    - **Homepage (LXC 107):** `ansible-playbook -i ansible/inventory/pve.yml -i ansible/inventory/truenas.yml ansible/homepage.yml -K`.
-   - **NPM (LXC 101):** change the forward host of the proxy hosts that point at servarr to `192.168.1.132`. NPM keeps its config in its own database, so this is a UI step.
+   - **NPM (LXC 101):** change the forward host of the proxy hosts that point at servarr to `<truenas-ip>`. NPM keeps its config in its own database, so this is a UI step.
    - **Jellyfin public URL:** `JELLYFIN_PublishedServerUrl` in `media/jellyfin/.env.sops` is set to `https://jellyfin.emrecanaltinsoy.com`. The Jellyfin UI's Published Server URI field is the one that applies, so check it under Dashboard → Networking. Local clients keep using the IP.
 7. After the verification period, clean up:
 

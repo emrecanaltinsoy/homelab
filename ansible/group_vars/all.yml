@@ -8,7 +8,7 @@
 admin_user: emrecan
 
 # LAN allowed to use Samba (media LXC).
-lan_subnet: 192.168.1.0/24
+lan_subnet: "<lan-subnet>"
 
 # Controller SSH public key, copied to both hosts by the bootstrap role.
 ssh_pubkey_path: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"

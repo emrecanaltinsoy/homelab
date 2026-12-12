@@ -4,7 +4,7 @@ Project context for coding sessions in this repo. Read it first. The global rule
 
 ## What this repo is
 
-Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, 192.168.1.114):
+Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-ip>):
 - **OpenTofu** (`infra/`) manages Proxmox guests, storages and the nightly backup job.
 - **Ansible** (`ansible/`) configures the guests and deploys Docker stacks.
 - **sops + age** (`*.sops`) keeps secrets encrypted. The age key is in `~/.config/sops/age/keys.txt`, never in git.
@@ -14,13 +14,13 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, 192.1
 
 | Host | What it runs | Address |
 |------|--------------|---------|
-| pve (Proxmox 8.4) | hypervisor, ZFS `vault` pool, backups | 192.168.1.114 |
-| servarr (VM 104) | Pulse only | 192.168.1.130 |
-| TrueNAS 25.10.8 (own hardware, not a VM) | arr stack, Plex, Jellyfin, Seerr, Maintainerr, with `/data` on the `media/data` dataset | 192.168.1.132 |
-| network (LXC 101) | Nginx Proxy Manager | 192.168.1.116 |
-| gitea (LXC 103) | Gitea, native install | 192.168.1.94 |
-| homepage (LXC 107) | Homepage dashboard | 192.168.1.117 |
-| homeassistant (VM 105) | Home Assistant OS | 192.168.1.149 |
+| pve (Proxmox 8.4) | hypervisor, ZFS `vault` pool, backups | <pve-ip> |
+| servarr (VM 104) | Pulse only | <servarr-ip> |
+| TrueNAS 25.10.8 (own hardware, not a VM) | arr stack, Plex, Jellyfin, Seerr, Maintainerr, with `/data` on the `media/data` dataset | <truenas-ip> |
+| network (LXC 101) | Nginx Proxy Manager | <network-ip> |
+| gitea (LXC 103) | Gitea, native install | <gitea-ip> |
+| homepage (LXC 107) | Homepage dashboard | <homepage-ip> |
+| homeassistant (VM 105) | Home Assistant OS | <homeassistant-ip> |
 
 - The media LXC (100) and its `/data` share were removed. The media is on TrueNAS.
 - TrueNAS datasets: `media/data` (the media, NFS export mapped to UID/GID 568) and `apps` (stack folders under `/mnt/apps/homelab`).
