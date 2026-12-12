@@ -2,7 +2,7 @@
 
 Back to [README](../README.md). Previous: [Apps](apps.md).
 
-In these docs, `<pve-ip>`, `<servarr-ip>`, `<media-ip>`, `<network-ip>`, `<gitea-ip>`, `<homepage-ip>`, and `<homeassistant-ip>` are the values in the node's `infra/envs/<node>.tfvars` (the live node's values are in `infra/envs/pve.tfvars`, which is gitignored).
+In these docs, `<pve-ip>`, `<servarr-ip>`, `<network-ip>`, `<gitea-ip>`, `<homepage-ip>`, and `<homeassistant-ip>` are the values in the node's `infra/envs/<node>.tfvars` (the live node's values are in `infra/envs/pve.tfvars`, which is gitignored).
 
 Use this when moving to a new network, a new Proxmox node, or a new machine. Each value is set in one place, and the table says where.
 
@@ -13,14 +13,11 @@ Use this when moving to a new network, a new Proxmox node, or a new machine. Eac
 | MACs | PVE assigns them (not in code) | `tofu -chdir=infra output guests` | Reserve each guest's IP on the router for its MAC from this output. A new MAC means a new reservation. |
 | Admin user name and SSH key | `ansible/group_vars/all.yml` (`admin_user`), `infra/variables.tf` (`admin_user`) | `emrecan`, `~/.ssh/id_ed25519.pub` | Keep the two `admin_user` values equal. Run `ssh-copy-id` for each host first. |
 | Time zone | `ansible/group_vars/all.yml` (`timezone`) | `Europe/Madrid` | Ansible sets `TZ` for the arr, Plex, and Jellyfin stacks. The `.env` files keep their own value, but it's overridden. |
-| LAN allowed to use Samba | `ansible/group_vars/all.yml` (`lan_subnet`) | `192.168.1.0/24` | |
-| Samba share and mount | `ansible/group_vars/all.yml` | share `data`, mount `/data` | UID/GID 1000 must match the owner of the share. |
-| Samba password | `ansible/secrets/smb.env.sops` | sops | |
 | Gitea domain and no-reply address | `ansible/group_vars/all.yml` | `gitea.emrecanaltinsoy.com` | |
 | Proxmox node, bridge, storages, data pool | `infra/variables.tf` | node `pve`, bridge `vmbr0`, `local-lvm`, pool `vault`, `vault-backups` | Defaults match the live host. `fresh_host` and `data_pool` cover a new host. |
-| VM and container IDs, sizes | `infra/variables.tf` | servarr 104, media 100, network 101, gitea 103, homepage 107, homeassistant 105; sizes in `lxc_sizes` and `vm_sizes` | Defaults match the live host. |
+| VM and container IDs, sizes | `infra/variables.tf` | servarr 104, network 101, gitea 103, homepage 107, homeassistant 105; sizes in `lxc_sizes` and `vm_sizes` | Defaults match the live host. |
 | Fresh host | `infra/envs/<node>.tfvars` or `-var fresh_host=true` | `false` | Set `true` on a new node. Skips live-only imports and creates new data volumes on `data_pool`. See [Proxmox](infra.md#fresh-host). |
-| Backup target and job | `infra/envs/<node>.tfvars` (`backup_path`, `backup_job_id`), `infra/variables.tf` (guests, schedule) | `/vault/backups`, guests 100, 101, 103, 104, 105, nightly at 03:00 | Generate a new `backup_job_id` with `uuidgen` on a new node. Step 1 creates the ZFS dataset from `backup_path`. |
+| Backup target and job | `infra/envs/<node>.tfvars` (`backup_path`, `backup_job_id`), `infra/variables.tf` (guests, schedule) | `/vault/backups`, guests 101, 103, 104, 105, nightly at 03:00 | Generate a new `backup_job_id` with `uuidgen` on a new node. Step 1 creates the ZFS dataset from `backup_path`. |
 | Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node with the `TofuHomelab` role (see [Proxmox](infra.md#the-api-token)). |
 | Homepage Proxmox token | `ansible/secrets/apps.env.sops` (`HOMEPAGE_PVE_TOKEN_ID`, `HOMEPAGE_PVE_TOKEN_SECRET`) | read-only `homepage@pve!dashboard` | Created by hand on the node (`PVEAuditor` on `/`). See [Homepage](apps.md#homepage-lxc-107). |
 | Ubuntu cloud image | `infra/variables.tf` (`ubuntu_image_url`) | Ubuntu 24.04 cloud image URL | Used to build servarr. |
@@ -61,10 +58,10 @@ export NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST=true
 | 9 | `09_backup_tofu_state.sh` | Workstation | Copy the Tofu state outside the repo |
 | 10 | `10_manual_proxmox_ui.sh` | Proxmox UI | Pause for the manual steps: iGPU and USB passthrough, and any restore from backup |
 | 11 | `11_homeassistant_onboard.sh` | Workstation (Ansible) | Home Assistant onboarding on the new VM |
-| 12 | `12_bootstrap_media.sh` | Workstation (Ansible) | Bootstrap the media container (admin user) |
+| 12 | (removed) | | The media LXC (100) is gone, so there's no media bootstrap step |
 | 13 | `13_bootstrap_network.sh` | Workstation (Ansible) | Bootstrap the network container |
 | 14 | `14_bootstrap_gitea.sh` | Workstation (Ansible) | Bootstrap the gitea container |
-| 15 | `15_deploy_site.sh` | Workstation (Ansible) | Deploy Pulse on servarr and Samba on media (`site.yml`, asks for sudo) |
+| 15 | `15_deploy_site.sh` | Workstation (Ansible) | Deploy Pulse on servarr (`site.yml`, asks for sudo) |
 | 16 | `16_set_qbittorrent_password.sh` | Workstation | Set the qBittorrent password on TrueNAS (uses `ansible/inventory/truenas.yml`) |
 | 17 | `17_wire_arr_apps.sh` | Workstation (Ansible) | Wire the arr apps through their APIs on TrueNAS |
 | 18 | `18_bootstrap_homepage.sh` | Workstation (Ansible) | Bootstrap the homepage container (admin user) |

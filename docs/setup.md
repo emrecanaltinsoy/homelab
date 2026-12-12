@@ -46,12 +46,6 @@ On `servarr`:
 
 - SSH key login for the Ansible user (`emrecan`)
 - Docker and Docker Compose (the bootstrap role installs them if missing)
-- `/data` as an automounted CIFS share in `/etc/fstab` (the bootstrap role writes this). Only needed for the old servarr stacks until the cleanup. Pulse doesn't use it.
-
-On the media LXC (100):
-
-- SSH key login for `emrecan`, and passwordless sudo is not required (the playbook asks with `-K`)
-- On a fresh container, `ansible/lxc-bootstrap.yml` creates `emrecan` (see [Proxmox](infra.md#creating-the-media-lxc-from-scratch))
 
 ## Secrets
 
@@ -67,4 +61,4 @@ sops --encrypt --filename-override media/arr/.env.sops --input-type dotenv --out
 rm media/arr/.env
 ```
 
-The encrypted files in `ansible/secrets/` (`smb.env.sops`, `arr.env.sops`, `apps.env.sops`) are edited the same way. The app logins are listed in [Apps](apps.md).
+The encrypted files in `ansible/secrets/` (`arr.env.sops`, `apps.env.sops`) are edited the same way. The app logins are listed in [Apps](apps.md).

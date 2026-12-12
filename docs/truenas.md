@@ -127,7 +127,7 @@ The same sequence is in `scripts/fresh-host/20_truenas_stacks.sh`. It pauses aft
 
 - Done: the servarr `arr`, `plex` and `jellyfin` roles are deleted. `arr_keys` and `media_first_run` now run on TrueNAS (see [Fresh install](#fresh-install)). `ansible/site.yml` only has Pulse and Samba, and `ansible/update.yml` updates only Pulse on servarr. The TrueNAS stacks are updated by `update.yml` with the TrueNAS inventory.
 - Remove the stopped containers on servarr: `docker compose down` in `/docker/homelab/media/arr`, `/docker/plex` and `/docker/jellyfin`.
-- Remove the media LXC (100) and its `vault` volume. Delete only after you confirm.
+- Done: the media LXC (100) and its `vault` volumes are removed. Tofu no longer manages it (the state entry was removed first, and the nightly backup job no longer includes it). The Samba secret was removed from the repo.
 - Set up TrueNAS snapshots and replication for `media/data` and `apps`. Until then, the media has no backup.
 
 Rollback before the cleanup: stop the TrueNAS stacks (`docker compose stop` in each folder under `/mnt/apps/homelab`), start the servarr stacks again, and point NPM, Seerr, Homepage and the Jellyfin URL back at servarr. The servarr configs are untouched until the cleanup.

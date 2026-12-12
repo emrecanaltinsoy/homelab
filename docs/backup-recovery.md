@@ -17,11 +17,10 @@ The VM disk holds everything that isn't in git: app databases, logs, Pulse's enc
 
 ## Nightly backup
 
-The nightly backup is managed by OpenTofu (`infra/backups.tf`): daily at 03:00 for guests 100 (media), 101 (network), 103 (gitea), 104 (servarr), and 105 (homeassistant). It writes snapshot-mode archives to the `vault-backups` storage (directory `/vault/backups` on the vault ZFS pool, defined in `infra/storage.tf`) and keeps the last 3 per guest.
+The nightly backup is managed by OpenTofu (`infra/backups.tf`): daily at 03:00 for guests 101 (network), 103 (gitea), 104 (servarr), and 105 (homeassistant). It writes snapshot-mode archives to the `vault-backups` storage (directory `/vault/backups` on the vault ZFS pool, defined in `infra/storage.tf`) and keeps the last 3 per guest.
 
 - **Compression:** zstd. The provider doesn't expose it, so it was set through the Proxmox API (`PUT /cluster/backup/<id>`). Check it after applies.
 - **Size:** zstd archives from the Dec 6 to Dec 8 runs: LXC 100 about 296 MB (`/data` excluded), LXC 101 about 885 MB, LXC 103 about 833 MB, VM 104 about 20 GB, VM 105 about 9 to 12 GB. Three nights per guest fit in the `vault-backups` storage.
-- **`/data` excluded:** the 700 GB media share on LXC 100 has `backup = false` in `infra/media.tf`.
 
 The vault pool is on the same Proxmox host, so backups still don't protect against losing the host. Copy archives off the host (see below).
 
@@ -39,7 +38,6 @@ On the PVE shell, one guest at a time. The nightly storage is `vault-backups`:
 
 ```bash
 vzdump 104 --storage vault-backups --mode snapshot --compress zstd   # VM 104 (servarr)
-vzdump 100 --storage vault-backups --mode snapshot --compress zstd   # LXC 100 (media); /data is excluded
 ```
 
 Manual backups count toward the keep-last-3 retention of the nightly job, so they can push out an older nightly one.
@@ -79,7 +77,7 @@ Result on Dec 8: VM 204 (from the Dec 8 backup) had its app data in place: Pulse
 
 ## Restore an LXC from backup
 
-Gitea's repositories are on the `/gitea` volume of LXC 103, so the container backup includes them. Containers (media 100, network 101, gitea 103) are backed up as `.tar.zst` archives (the `.tar` from before Dec 6 is uncompressed). On the PVE shell, stop the container and make sure it's gone, then restore it under the same ID:
+Gitea's repositories are on the `/gitea` volume of LXC 103, so the container backup includes them. Containers (network 101, gitea 103) are backed up as `.tar.zst` archives (the `.tar` from before Dec 6 is uncompressed). On the PVE shell, stop the container and make sure it's gone, then restore it under the same ID:
 
 ```bash
 pct stop 101                     # if it's still running
@@ -88,7 +86,7 @@ pct restore 101 /vault/backups/dump/vzdump-lxc-101-<timestamp>.tar.zst --storage
 pct start 101
 ```
 
-Use `--storage vault` for a container whose data lives on the vault pool. Check the restored container, then rerun the Ansible plays. Each container's data (NPM database, gitea repos, the media config) comes back with the archive. The media share on `/data` is excluded from backups, so restore it separately.
+Use `--storage vault` for a container whose data lives on the vault pool. Check the restored container, then rerun the Ansible plays. Each container's data (NPM database, gitea repos) comes back with the archive.
 
 Tofu's state doesn't change on a restore, because the container keeps its ID and settings.
 
@@ -100,12 +98,12 @@ A copy that runs on another IP needs the gitea settings changed, or login redire
 
 This recreates the VM and the stacks, but not the app data. In order:
 
-1. **VM:** `tofu apply` creates VM 104 from the cloud image if it's missing (see [Proxmox (OpenTofu)](infra.md#creating-servarr-from-scratch)). If the media LXC (100) is also missing, see [Creating the media LXC](infra.md#creating-the-media-lxc-from-scratch) first.
+1. **VM:** `tofu apply` creates VM 104 from the cloud image if it's missing (see [Proxmox (OpenTofu)](infra.md#creating-servarr-from-scratch)).
 2. **Passthrough:** add `hostpci0 = 0000:00:02` as `root@pam`.
 3. **Bootstrap and deploy:** `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K`. This sets up the user, Docker, the CIFS mount, and Pulse. The arr, Plex and Jellyfin stacks are on TrueNAS, see [TrueNAS](truenas.md).
 4. **Wiring:** follow the rebuild order in [Apps](apps.md#rebuild-order).
 5. **Manual steps:** listed in [Apps](apps.md#manual-steps).
 
-The data isn't restored in this path. The media share (`/data`) is on the media LXC and survives. The app databases, Pulse's encryption key, and Plex and Jellyfin libraries are lost, which is why the nightly backup matters.
+The data isn't restored in this path. The media is on TrueNAS and isn't affected by a Proxmox rebuild. The app databases, Pulse's encryption key, and Plex and Jellyfin libraries are lost, which is why the nightly backup matters.
 
 The from-scratch path was tested on a scratch VM. The results are in [New host](new-host.md#rebuild-test).

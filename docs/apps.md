@@ -70,7 +70,7 @@ It stops before changing anything if the login fails. Run it on a rebuild before
 
 ## Rebuild order
 
-1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K` (servarr Pulse, media Samba), then `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e truenas_start=arr` (and `plex`, `jellyfin`, `maintainerr`).
+1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K` (servarr Pulse), then `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e truenas_start=arr` (and `plex`, `jellyfin`, `maintainerr`).
 2. Set the qBittorrent password with `scripts/set-qbittorrent-password.py`.
 3. Wire the apps: `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e wire_apps=true`.
 4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun. Steps 1 and 3 use the TrueNAS playbook for the arr stack.
@@ -154,7 +154,7 @@ Dashboard for the homelab: every machine (with its VM or container ID and addres
 - **Version:** Homepage runs `ghcr.io/gethomepage/homepage:latest`, like the other stacks. `ansible/update.yml` pulls new versions (see [Deploy](deploy.md#updating)).
 - **Host names:** Homepage rejects any Host header it doesn't know, so it answers "Host validation failed" through the proxy. Add the name you open it at to `homepage_extra_allowed_hosts` in `ansible/roles/homepage/vars/main.yml` (currently `homepage.emrecanaltinsoy.com`), then run `ansible/homepage.yml`.
 - **Config:** `services.yaml`, `settings.yaml`, and `widgets.yaml` under `/opt/homepage/config`, written by Ansible on every run. Edit the lists in `roles/homepage/vars/main.yml`, not the files on the host.
-- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, TrueNAS, media 100, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml` and `ansible/inventory/truenas.yml`. Each machine shows a ping status. The Proxmox node also shows the cluster widget (VM and container counts, node CPU and memory).
+- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, TrueNAS, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml` and `ansible/inventory/truenas.yml`. Each machine shows a ping status. The Proxmox node also shows the cluster widget (VM and container counts, node CPU and memory).
 - **Services:** web UIs on TrueNAS (media and arr apps), servarr (Pulse), network, gitea, and Home Assistant. Each entry's status badge comes from `siteMonitor`, which must be a full URL. Plex is checked at `/identity` and the arr apps at `/ping`, because their front pages need a login and would show as errors. Tautulli is left out because it stays off (see [Deploy](deploy.md#tautulli)).
 - **Troubleshooting:** a red ERROR badge means the check failed, not necessarily that the service is down. Test the check from the Homepage container with `docker exec homepage node -e` and `fetch('http://localhost:3000/api/siteMonitor?groupName=<group>&serviceName=<name>')`. Set `LOG_LEVEL: debug` in the compose file to see the reason in the logs.
 - **Access:** `http://<homepage-ip>:3000`. The allowed hosts are set in the compose file, so the address you use must be in that list.
@@ -188,5 +188,4 @@ These can't be automated yet, or need a person to sign in.
 - **Network LXC (101):** the raw USB serial lines in its config were unused (NPM doesn't need them, and the devices aren't on the host). They were removed on Dec 5. The backup of the original config was deleted on Dec 7.
 - **Home Assistant (VM 105), SSH add-on:** install *Advanced SSH & Web Terminal* in the HA UI, set `ssh.authorized_keys` to your public key, `ssh.username` to `root`, and start it (see [Home Assistant from scratch](infra.md#home-assistant-from-scratch)). The API can't do this reliably.
 - **Home Assistant (VM 105), USB stick:** add `usb0: host=10c4:ea60` as `root@pam` in the Proxmox UI (Hardware, Add, USB Device). The token can't set it, and Tofu ignores `usb` (see `infra/homeassistant.tf`). The ID is a Silicon Labs CP210x USB-serial adapter.
-- **After a kernel upgrade:** reinstall `linux-modules-extra-$(uname -r)` on servarr and the media LXC (see [New host](new-host.md#rebuild-test)). The CIFS mount needs it.
 - **After a servarr rebuild:** the SSH host key changes. Run `ssh-keygen -R <servarr-ip>` on this machine.

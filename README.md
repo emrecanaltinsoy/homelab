@@ -8,7 +8,7 @@ Infrastructure and app stacks for the homelab. Proxmox guests are managed with O
 |-----|--------------|
 | [Setup](docs/setup.md) | Layout on servarr, requirements, secrets with sops |
 | [Deploy](docs/deploy.md) | Running the Ansible playbook, roles, VPN, Tautulli |
-| [Proxmox (OpenTofu)](docs/infra.md) | Guests managed by Tofu, API token, state, creating servarr and the media LXC |
+| [Proxmox (OpenTofu)](docs/infra.md) | Guests managed by Tofu, API token, state, creating servarr |
 | [Backup and recovery](docs/backup-recovery.md) | Nightly backups, copying them off the host, restore, rebuild |
 | [Apps](docs/apps.md) | App logins, API wiring, changing the qBittorrent password, manual steps |
 | [TrueNAS](docs/truenas.md) | Datasets, the media copy from pve, and the move of the media stacks to TrueNAS |

@@ -5,7 +5,6 @@ Back to [README](../README.md). Previous: [Deploy](deploy.md). Next: [Backup and
 `infra/` manages Proxmox guests with OpenTofu and the `bpg/proxmox` provider. It manages:
 
 - `servarr` (VM 104), imported from the existing VM. It can also be created from the cloud image if it's missing (see below).
-- `media` (LXC 100), imported from the existing container. It can also be created from the Debian 12 template if it's missing (see below).
 - `homepage` (LXC 107), the dashboard. Created from the template when missing (see [Apps](apps.md#homepage-lxc-107)).
 - `network` (LXC 101), `gitea` (LXC 103), and `homeassistant` (VM 105), imported as-is. The USB passthrough on VM 105 isn't managed (see `infra/homeassistant.tf` and [Apps](apps.md#manual-steps)).
 - The `vault-backups` and `local` storage definitions.
@@ -65,11 +64,11 @@ Only root can set PCI passthrough (`hostpci`), so the token can't manage it. See
 
 State is local and gitignored. Each node has its own workspace: `default` is the live node (`infra/terraform.tfstate`), and a new node gets its own (`tofu -chdir=infra workspace new <node>`, then `workspace select`). This keeps a new node's plan from reading the live node's records. It's the only record of what's managed, so back it up after every apply with `scripts/backup-tofu-state.sh`. The script saves the current workspace to `~/Backups/homelab-tofu`, outside the repo.
 
-Guard rails: `servarr` and `media` have `prevent_destroy = true`. Removing that flag is a deliberate step for a rebuild.
+Guard rails: `servarr` has `prevent_destroy = true`. Removing that flag is a deliberate step for a rebuild.
 
 ## LXC module
 
-`infra/modules/lxc` defines one container. Each LXC has its own file in `infra/` (`media.tf`, `network.tf`, `gitea.tf`) with a module call, its own ID, mount points, and network settings. Sizes come from `lxc_sizes` and `vm_sizes` in `infra/variables.tf`, and the MAC is assigned by PVE. VMs (`servarr.tf`, `homeassistant.tf`) are plain resources, since the module is for containers. The module sets the shared guards (`prevent_destroy`, and the attributes that only matter on creation are ignored after import). Network (101) and gitea (103) use it. Media (100) still uses its own resource, and it'll move the same way.
+`infra/modules/lxc` defines one container. Each LXC has its own file in `infra/` (`network.tf`, `gitea.tf`, `homepage.tf`) with a module call, its own ID, mount points, and network settings. Sizes come from `lxc_sizes` and `vm_sizes` in `infra/variables.tf`, and the MAC is assigned by PVE. VMs (`servarr.tf`, `homeassistant.tf`) are plain resources, since the module is for containers. The module sets the shared guards (`prevent_destroy`, and the attributes that only matter on creation are ignored after import). Network (101), gitea (103) and homepage (107) use it.
 
 Each module call holds the full creation settings: template, sizes, mounts, and network. Tofu creates a container only when it's missing from state, so an existing one is skipped. A container that's missing from both the host and state is created from the template, without a restore. For gitea's data, `gitea_data_volume` defaults to the existing volume. On a fresh host, set it to `vault` to allocate a new 50G volume.
 
@@ -83,7 +82,7 @@ Tofu creates storage definitions and guests, but it can't create the ZFS dataset
 zfs create vault/backups   # backup target for vault-backups (infra/storage.tf); step 1 does this from backup_path
 ```
 
-The `/data` volume for LXC 100 is created by Proxmox on the first apply (see [Creating the media LXC](#creating-the-media-lxc-from-scratch)). Don't run anything here on the live host: its volumes already exist.
+Don't run anything here on the live host: its volumes already exist.
 
 ## Creating servarr from scratch
 
@@ -93,47 +92,20 @@ Passthrough isn't in the config, so creation doesn't need `root@pam`. Add it by 
 
 ## Fresh host
 
-Set `fresh_host=true` on a new Proxmox node. Then `tofu apply` creates what's missing: the containers from the template, servarr from the cloud image, the storages, and the nightly backup job. Imports for live-only machines are skipped, and media and gitea get new `vault` volumes.
+Set `fresh_host=true` on a new Proxmox node. Then `tofu apply` creates what's missing: the containers from the template, servarr from the cloud image, the storages, and the nightly backup job. Imports for live-only machines are skipped, and gitea gets a new `vault` volume.
 
 After that, in order:
 
 1. Run `lxc-bootstrap.yml` for each new container: `-e ansible_user=root --limit <new-host>`.
-2. Run `site.yml` for servarr (Pulse) and the media LXC (Samba), and `truenas.yml` for the TrueNAS stacks.
-3. Restore the data from backup (media share, gitea, NPM, Home Assistant). The apply doesn't restore data.
+2. Run `site.yml` for servarr (Pulse), and `truenas.yml` for the TrueNAS stacks.
+3. Restore the data from backup (gitea, NPM, Home Assistant). The media is on TrueNAS. The apply doesn't restore data.
 4. Do the manual steps in [Apps](apps.md#manual-steps).
 
 Home Assistant (VM 105) is built from the HAOS image on a new host (see [Home Assistant from scratch](#home-assistant-from-scratch)). Its config comes back from a Home Assistant backup once that's set up, and until then it's a fresh install.
 
-## Creating the media LXC from scratch
-
-If container 100 is missing, `tofu apply` creates it from the Debian 12 template (`infra/media-template.tf`, cached on `local`), with a 32G root disk on `local-lvm`, 2G RAM, and root's SSH key and password from `infra/media.tf`. The `/data` mount is `media_volume`. The default is the existing volume `vault:subvol-100-disk-0`, which is right for the live host. On a fresh host, pass a storage ID so Proxmox creates a new 700G subvolume:
-
-```bash
-tofu -chdir=infra apply -var-file=envs/<node>.tfvars -var 'fresh_host=true'
-```
-
-`fresh_host` also skips the imports for machines that exist only on the live host, and creates new data volumes on `data_pool` for media and gitea. See [Fresh host](#fresh-host).
-
-A storage ID as the volume allocates a new one. This was checked with a scratch container (150) and a 1G volume, which Proxmox created as `vault:subvol-150-disk-0`. The media volume itself is then empty, so the share starts empty. A new volume's top level is owned by root, so the `samba` role sets that top level to the admin user (not recursive, so the live share isn't touched).
-
-Tested on Dec 5 with a second scratch container (150) with `/data` on `vault`: the bootstrap, then the `samba` role as root. `smbd` and `nmbd` start, the config passes `testparm`, `emrecan` signs in over SMB, a wrong password is rejected, and a second run changes nothing. The scratch container and its volume were removed.
-
-Then run the one-time bootstrap, which creates the admin user, and the normal playbook:
-
-```bash
-ansible-playbook -i ansible/inventory/pve.yml ansible/lxc-bootstrap.yml -e ansible_user=root
-ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K
-```
-
-`lxc-bootstrap.yml` creates `emrecan` (UID/GID 1000, sudo, SSH key) with the admin password from `infra/.env.sops`. It only sets the password when the user is created, so it never changes an existing user. A fresh container is reached as root (`-e ansible_user=root`, no sudo). An existing container is reached as `emrecan` with sudo, so root SSH can stay closed:
-
-```bash
-ansible-playbook -i ansible/inventory/pve.yml ansible/lxc-bootstrap.yml --limit <host> -K
-```
-
 ## Test VM
 
-`infra/test-vm.tf` defines the Ubuntu cloud image used for servarr, and `infra/media-template.tf` the Debian 12 template used by the media, network, and gitea containers. Both are kept on `local`. The test VM from the create-path check (VM 210) was destroyed.
+`infra/test-vm.tf` defines the Ubuntu cloud image used for servarr, and `infra/media-template.tf` the Debian 12 template used by the network, gitea and homepage containers. Both are kept on `local`. The test VM from the create-path check (VM 210) was destroyed.
 
 ## Home Assistant from scratch
 
