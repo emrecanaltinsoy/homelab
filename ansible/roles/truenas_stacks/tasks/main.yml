@@ -32,6 +32,7 @@
     - media/arr/sonarr
     - plex
     - jellyfin
+    - tailscale
 
 - name: Sync compose files from repo
   ansible.builtin.copy:
@@ -46,6 +47,7 @@
     - { src: media/arr/compose.gluetun.yml, dest: media/arr/compose.gluetun.yml }
     - { src: media/plex/compose.yml, dest: plex/compose.yml }
     - { src: media/jellyfin/compose.yml, dest: jellyfin/compose.yml }
+    - { src: tailscale/compose.yml, dest: tailscale/compose.yml }
   when: item.dest != 'media/arr/compose.gluetun.yml' or vpn_enabled | bool
 
 - name: Decrypt the stack envs on the controller
@@ -76,7 +78,7 @@
   ansible.builtin.debug:
     msg: >-
       Stacks under {{ truenas_apps_dir }}. Started: {{ truenas_start | default('none', true) }}.
-      Start one stack per run with -e truenas_start=arr|plex|jellyfin|maintainerr.
+      Start one stack per run with -e truenas_start=arr|plex|jellyfin|maintainerr|tailscale.
 
 - name: Start the arr stack on TrueNAS (truenas_start=arr)
   environment:
@@ -103,6 +105,14 @@
     project_src: "{{ truenas_apps_dir }}/jellyfin"
     state: present
   when: truenas_start == 'jellyfin'
+
+- name: Start Tailscale on TrueNAS (truenas_start=tailscale). Sign in by hand afterwards
+  environment:
+    TZ: "{{ timezone }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ truenas_apps_dir }}/tailscale"
+    state: present
+  when: truenas_start == 'tailscale'
 
 - name: Start Maintainerr on TrueNAS (truenas_start=maintainerr, after Plex is up)
   environment:

@@ -1,10 +1,10 @@
 ---
-# TrueNAS stacks (arr, plex, jellyfin, maintainerr). Run with the truenas inventory:
+# TrueNAS stacks (arr, plex, jellyfin, maintainerr, tailscale). Run with the truenas inventory:
 #   ansible-playbook -i inventory/truenas.yml truenas.yml -K [options]
 #
 # Every run prepares the stacks and seeds missing arr config files (existing files are never
 # touched). Options, one per run:
-#   -e truenas_start=arr|plex|jellyfin|maintainerr   start one stack (check each before the next)
+#   -e truenas_start=arr|plex|jellyfin|maintainerr|tailscale   start one stack (check each before the next)
 #   -e first_run=true       Jellyfin wizard, libraries and Seerr setup. Fresh installs only, after
 #                           Jellyfin and Seerr are up. Each step checks first.
 #   -e wire_apps=true       wire the apps through their APIs (Maintainerr to Plex, arr clients)

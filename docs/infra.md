@@ -6,7 +6,7 @@ Back to [README](../README.md). Previous: [Deploy](deploy.md). Next: [Backup and
 
 - `servarr` (VM 104), imported from the existing VM. It can also be created from the cloud image if it's missing (see below).
 - `homepage` (LXC 107), the dashboard. Created from the template when missing (see [Apps](apps.md#homepage-lxc-107)).
-- `network` (LXC 101), `gitea` (LXC 103), and `homeassistant` (VM 105), imported as-is. The USB passthrough on VM 105 isn't managed (see `infra/homeassistant.tf` and [Apps](apps.md#manual-steps)).
+- `network` (LXC 101), `gitea` (LXC 103), and `homeassistant` (VM 105), imported as-is. The USB passthrough on VM 105 isn't managed (see `infra/homeassistant.tf` and [Apps](apps.md#manual-steps)). The Tailscale tun lines in `/etc/pve/lxc/101.conf` aren't managed by Tofu either (see [Apps](apps.md#tailscale-subnet-router)).
 - The `vault-backups` and `local` storage definitions.
 - The nightly backup job (see [Backup and recovery](backup-recovery.md)).
 

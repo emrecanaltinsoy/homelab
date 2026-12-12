@@ -2,7 +2,7 @@
 
 Back to [README](../README.md). Previous: [Setup](setup.md). The stacks themselves are deployed with [Deploy](deploy.md#truenas-stacks).
 
-TrueNAS (25.10, `<truenas-ip>`) runs the arr stack, Plex, Jellyfin, Seerr and Maintainerr. It holds the media, so these apps don't read `/data` over the network. Pulse stays on servarr.
+TrueNAS (25.10, `<truenas-ip>`) runs the arr stack, Plex, Jellyfin, Seerr, Maintainerr and Tailscale. It holds the media, so these apps don't read `/data` over the network. Pulse stays on servarr.
 
 ## Layout
 
@@ -116,12 +116,26 @@ $ANS -e truenas_start=plex            # then sign in to Plex in the browser
 $ANS -e truenas_start=jellyfin
 $ANS -e first_run=true                # Jellyfin wizard, libraries, Seerr setup
 $ANS -e truenas_start=maintainerr
+$ANS -e truenas_start=tailscale       # then sign in by hand, see Tailscale below
 $ANS -e wire_apps=true                # root folders, download clients, Maintainerr to Plex
 ```
 
 The qBittorrent password is set separately with `scripts/set-qbittorrent-password.py` before the wiring (see [Apps](apps.md#changing-the-qbittorrent-password)). Plex needs its sign-in done by hand.
 
 The same sequence is in `scripts/fresh-host/20_truenas_stacks.sh`. It pauses after each stack so you can check it before the next one. Set `VPN=true` to use Gluetun.
+
+## Tailscale
+
+The `tailscale/compose.yml` stack runs Tailscale with host networking, so TrueNAS is the tailnet node (no routes advertised). State lives in `/mnt/apps/homelab/tailscale/tailscale`, so it survives restarts and is covered by the apps snapshots. Ansible never handles the auth key.
+
+Order:
+
+1. **Check the tun device:** `ls -l /dev/net/tun` on TrueNAS. The stack won't start without it.
+2. **Start the stack (Ansible):** `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e truenas_start=tailscale`. The fresh-install script runs this as step 7.
+3. **Sign in (manual):** `docker logs tailscale` on TrueNAS, open the login URL, and approve the `truenas` machine. Turn off key expiry for it in the admin console if you don't want to sign in again.
+4. **Use it:** the TrueNAS apps are reachable on the node's tailnet address (`100.x.x.x`), for example `http://100.x.x.x:8096`. No subnet route is needed for that.
+
+The TrueNAS built-in Tailscale app is not used. Don't enable it too, since it would be a second node for the same box.
 
 ## After cutover
 

@@ -63,7 +63,7 @@
     backup: true
   notify: Redeploy network
 
-- name: Ensure the NPM data folders exist (not overwritten)
+- name: Ensure the NPM and Tailscale state folders exist (not overwritten)
   ansible.builtin.file:
     path: "{{ network_dir }}/{{ item }}"
     state: directory
@@ -71,6 +71,19 @@
   loop:
     - data
     - letsencrypt
+    - tailscale
+
+# The Tailscale subnet router forwards packets between the tailnet and the LAN.
+- name: Enable IP forwarding for the Tailscale subnet router
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: "1"
+    sysctl_file: /etc/sysctl.d/99-tailscale.conf
+    state: present
+    reload: true
+  loop:
+    - net.ipv4.ip_forward
+    - net.ipv6.conf.all.forwarding
 
 - name: Decrypt the Cloudflare token on the controller
   ansible.builtin.command:
@@ -101,7 +114,7 @@
       dns_cloudflare_api_token={{ (network_apps_env.stdout | regex_findall('(?m)^CLOUDFLARE_API_TOKEN=(.*)$')) | first }}
   no_log: true
 
-- name: Bring up the NPM stack (Portainer is a profile and stays off)
+- name: Bring up the NPM and Tailscale stack
   community.docker.docker_compose_v2:
     project_src: "{{ network_dir }}"
     state: present

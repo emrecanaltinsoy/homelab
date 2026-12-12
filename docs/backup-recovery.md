@@ -10,7 +10,7 @@ The VM disk holds everything that isn't in git: app databases, logs, Pulse's enc
 |------|----------------|-----|
 | servarr VM (104) and other guests | `vault-backups` (nightly) | `vzdump` (full image, includes all data) |
 | Pulse data | `/docker/homelab/pulse/pulse-data` | included in the VM backup; also archive it |
-| Arr, Plex, Jellyfin, Seerr, Maintainerr configs | TrueNAS `/mnt/apps/homelab` (apps dataset) | not in the Proxmox backups. Use TrueNAS snapshots and replication, see [TrueNAS](truenas.md#after-cutover) |
+| Arr, Plex, Jellyfin, Seerr, Maintainerr, Tailscale configs and state | TrueNAS `/mnt/apps/homelab` (apps dataset) | not in the Proxmox backups. Use TrueNAS snapshots and replication, see [TrueNAS](truenas.md#after-cutover) |
 | Media | TrueNAS `/mnt/media/data` (media dataset) | not backed up yet. Set up TrueNAS snapshots and replication |
 | Tofu state | `infra/terraform.tfstate` (local, gitignored) | back up after every apply with `scripts/backup-tofu-state.sh` (copies to `~/Backups/homelab-tofu`) |
 | age private key | `~/.config/sops/age/keys.txt` | password manager (never in git) |

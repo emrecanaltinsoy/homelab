@@ -16,8 +16,8 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-
 |------|--------------|---------|
 | pve (Proxmox 8.4) | hypervisor, ZFS `vault` pool, backups | <pve-ip> |
 | servarr (VM 104) | Pulse only | <servarr-ip> |
-| TrueNAS 25.10.8 (own hardware, not a VM) | arr stack, Plex, Jellyfin, Seerr, Maintainerr, with `/data` on the `media/data` dataset | <truenas-ip> |
-| network (LXC 101) | Nginx Proxy Manager | <network-ip> |
+| TrueNAS 25.10.8 (own hardware, not a VM) | arr stack, Plex, Jellyfin, Seerr, Maintainerr, Tailscale, with `/data` on the `media/data` dataset | <truenas-ip> |
+| network (LXC 101) | Nginx Proxy Manager, Tailscale (subnet router) | <network-ip> |
 | gitea (LXC 103) | Gitea, native install | <gitea-ip> |
 | homepage (LXC 107) | Homepage dashboard | <homepage-ip> |
 | homeassistant (VM 105) | Home Assistant OS | <homeassistant-ip> |
@@ -57,6 +57,8 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-
 - **Tofu's nightly backup job:** the zstd compression isn't exposed by the provider. Check it with `pvesh get /cluster/backup/<id>` after an apply.
 - **Jellyfin's Published Server URI** in the UI overrides the env var. The env var is set, but the UI field is empty, so it isn't used.
 - **Heredocs in the owner's zsh** can hang if the closing `EOF` is missing. Prefer one-line `python3 -c` commands in instructions.
+- **Tailscale on LXC 101:** the tun device isn't passed by Tofu. It's added by hand in `/etc/pve/lxc/101.conf` (see `docs/apps.md`). The container can't use `SYS_MODULE`, and a Tailscale install on the LXC host blocks it (`tailscale0 busy`).
+- **Tailscale global DNS:** a nameserver set in the admin console applies to every device. A dead one breaks all name lookups on the clients.
 
 ## Where things are
 

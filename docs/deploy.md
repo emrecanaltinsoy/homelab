@@ -11,9 +11,9 @@ ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --check --diff -K
 ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K                  # apply
 ```
 
-Plays run in this order: `bootstrap` (servarr) and `pulse` (servarr).
+Plays run in this order: `bootstrap` and `pulse` (servarr), `network` (network LXC), then `gitea` (gitea LXC).
 
-The arr, Plex, Jellyfin, Seerr and Maintainerr stacks run on TrueNAS. Deploy and wire them with `ansible/truenas.yml`, see [TrueNAS](truenas.md#stack-preparation-done).
+The arr, Plex, Jellyfin, Seerr, Maintainerr and Tailscale stacks run on TrueNAS. Deploy and wire them with `ansible/truenas.yml`, see [TrueNAS](truenas.md#stack-preparation-done).
 
 ## TrueNAS stacks
 
@@ -30,7 +30,7 @@ Each run prepares the stacks. These options add one step per run:
 
 | Option | What it does |
 |--------|--------------|
-| `-e truenas_start=arr\|plex\|jellyfin\|maintainerr` | Start one stack. Check it before the next |
+| `-e truenas_start=arr\|plex\|jellyfin\|maintainerr\|tailscale` | Start one stack. Check it before the next |
 | `-e first_run=true` | Jellyfin wizard, libraries and Seerr setup. Fresh installs only |
 | `-e wire_apps=true` | Wire the apps through their APIs |
 | `-e vpn_enabled=true` | Run the arr stack with Gluetun |
@@ -45,11 +45,12 @@ A new container needs a one-time bootstrap (creates the admin user). Run `ansibl
 |------|-------|-------|
 | `bootstrap` | servarr | User, SSH key, Docker (if missing), base packages, QuickSync drivers |
 | `pulse` | `pulse/compose.yml` | Data kept in `/docker/homelab/pulse/pulse-data` |
-| `truenas_stacks` | `media/arr`, `media/plex`, `media/jellyfin` on TrueNAS | Prepares folders, compose files and `.env` under `/mnt/apps/homelab`, with `PUID`/`PGID` 568 and `DATA_DIR`. Doesn't start the stacks. Run with `ansible/truenas.yml`, see [TrueNAS](truenas.md) |
+| `truenas_stacks` | `media/arr`, `media/plex`, `media/jellyfin`, `tailscale` on TrueNAS | Prepares folders, compose files and `.env` under `/mnt/apps/homelab`, with `PUID`/`PGID` 568 and `DATA_DIR`. Doesn't start the stacks. Run with `ansible/truenas.yml`, see [TrueNAS](truenas.md) |
 | `arr_keys` | TrueNAS arr config files | Writes each app's `config.xml` (and Bazarr's `config.yaml`) with its API key, only where the file is missing. Runs on every `truenas.yml` run, so it only does something on a fresh install |
 | `media_first_run` | Jellyfin and Seerr APIs on TrueNAS | Fresh installs only (`-e first_run=true`, after both are up): Jellyfin wizard, admin, libraries under `/data`, Seerr's first sign-in. Each step checks first. Logins from `ansible/secrets/apps.env.sops` |
 | `arr_wiring` | arr APIs on TrueNAS | Root folders, download clients, and Prowlarr links. Run from `ansible/truenas.yml` with `-e wire_apps=true`. See [Apps](apps.md) |
 | `maintainerr_wiring` | Maintainerr API on TrueNAS | Plex (TrueNAS address) as the media server, Sonarr and Radarr connections. Run from `ansible/truenas.yml` with `-e wire_apps=true`. See [Apps](apps.md#maintainerr) |
+| `network` | network LXC (101), compose stack in `/docker/network` | Docker if missing, NPM data folders (never overwritten), Tailscale state folder, IP forwarding, the NPM and Tailscale stack, and the Cloudflare credentials. See [Apps](apps.md#network-lxc-101) |
 | `container_bootstrap` | containers (network, gitea, homepage) | Creates the admin user. Run once per container with `ansible/lxc-bootstrap.yml --limit <host>`, not part of `site.yml`. See [Proxmox](infra.md#fresh-host) |
 | `homepage` | homepage LXC (107), compose stack in `/opt/homepage` | Docker, and the pinned Homepage image. Machines and services are generated from the inventory and `roles/homepage/vars/main.yml`. Runs with `ansible/homepage.yml` and both inventories (`-i pve.yml -i truenas.yml`), not `site.yml`. See [Apps](apps.md#homepage-lxc-107) |
 

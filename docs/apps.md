@@ -92,7 +92,7 @@ The `gitea` role (`ansible/roles/gitea`) manages it, and creates only what's mis
 
 ## Network LXC (101)
 
-Nginx Proxy Manager runs here from `network/compose.yml`, deployed by the `network` role to `/docker/network`. The role installs Docker from Docker's Debian repository if it's missing, so a fresh container needs nothing by hand. Its data is in `/docker/network/data` and `/docker/network/letsencrypt`, and it's never overwritten by the role. Portainer is in the same compose file behind the `portainer` profile, so it's off by default.
+Nginx Proxy Manager and Tailscale run here from `network/compose.yml`, deployed by the `network` role to `/docker/network`. The role installs Docker from Docker's Debian repository if it's missing, so a fresh container needs nothing by hand. Its data is in `/docker/network/data` and `/docker/network/letsencrypt`, and it's never overwritten by the role. Tailscale's state is in `/docker/network/tailscale`.
 
 The LXC was created before Tofu's bootstrap, and root can't log in over SSH. So the admin user is created by hand once, from the PVE shell (`ssh root@<pve-ip>`):
 
@@ -106,26 +106,34 @@ Then check: `ssh emrecan@<network-ip> id`.
 
 **Gitea (103, `<gitea-ip>`)** was set up the same way, with `103` in place of `101` and the address above. Its user has sudo but no `docker` group, because gitea doesn't run Docker. Check with `ssh emrecan@<gitea-ip> 'id && sudo -v && echo sudo-ok'`.
 
-**Cut-over from the old setup** (the NPM container is `proxy-nginx-proxy-manager-1`, managed from Portainer at `/data/compose/1`). Expect a short outage on ports 80, 81, and 443:
+**Cut-over (done):** the old NPM stack on the LXC was moved to `/docker/network` with the data copied across. That's finished, so there are no steps here.
 
-```bash
-# 1. Stop the old stack so the database isn't copied while it's writing.
-ssh root@<pve-ip> 'pct exec 101 -- docker stop proxy-nginx-proxy-manager-1 portainer'
-# 2. Copy the data, keeping the originals in /data/compose/1 as a backup.
-ssh root@<pve-ip> 'pct exec 101 -- bash -c "mkdir -p /docker/network && cp -a /data/compose/1/data /data/compose/1/letsencrypt /docker/network/"'
-# 3. Deploy from the repo (in a real terminal, -K for sudo).
-ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --limit network -K
-```
+### Tailscale (subnet router)
 
-Check the admin UI at `http://<network-ip>:81`, that the proxy hosts and certificates are there, and that a public site still answers.
+Tailscale runs in a container from `network/compose.yml`, with host networking. It advertises `192.168.1.0/24`, so tailnet devices reach the LAN: pve, the other LXCs, and NPM by name. The role sets IP forwarding in `/etc/sysctl.d/99-tailscale.conf`. Tailscale is only in the container, not on the LXC host. A host install would hold the tun device and block the container. The auth key is never in the repo: sign in by hand.
 
-**Rollback** (if the new stack misbehaves):
+Order for the first deploy:
 
-```bash
-ssh root@<pve-ip> 'pct exec 101 -- bash -c "cd /docker/network && docker compose down && docker start proxy-nginx-proxy-manager-1"'
-```
+1. **pve host, once (manual):** give the LXC the tun device. Add these lines to `/etc/pve/lxc/101.conf`, then restart 101 (`pct stop 101 && pct start 101`):
 
-**After it works:** remove the old containers with `docker rm portainer proxy-nginx-proxy-manager-1` (the `portainer_data` volume stays). Keep `/data/compose/1` for a while as a backup.
+   ```
+   lxc.cgroup2.devices.allow: c 10:200 rwm
+   lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
+   ```
+
+   Check with `pct exec 101 -- ls -l /dev/net/tun`. Tofu doesn't manage these lines. `tofu -chdir=infra plan -var-file=envs/pve.tfvars` should still show no changes for 101.
+2. **Deploy (Ansible):** `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --limit network -K`. This creates `/docker/network/tailscale`, sets IP forwarding and starts the stack.
+3. **Sign in (manual):** `ssh root@<pve-ip> 'pct exec 101 -- docker logs tailscale 2>&1 | tail -20'`. Open the login URL and approve the `network` machine.
+4. **Approve the route (manual):** in the Tailscale admin console, open `network`, choose Edit route settings, and enable `192.168.1.0/24`.
+5. **Clients (manual):** on each device that should reach the LAN, turn on the subnet routes setting (Android and iOS: "Use subnet routes"; Linux: `tailscale up --accept-routes`). Phones and laptops outside the house need this.
+
+Check from a device on the tailnet: `ping 192.168.1.114` (pve), `http://<network-ip>:81` (NPM), and `https://pulse.emrecanaltinsoy.com`.
+
+**Gotchas:**
+- This LXC doesn't allow `SYS_MODULE`, so the compose file only adds `NET_ADMIN`.
+- A global nameserver in the Tailscale admin console (DNS) applies to every device. If it doesn't answer, all name lookups fail on the clients. Keep it only if it's running.
+
+## Rotating the Cloudflare token (NPM certificates)
 
 ## Rotating the Cloudflare token (NPM certificates)
 

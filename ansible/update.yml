@@ -73,7 +73,7 @@
       ansible.builtin.command: docker image prune -f
       changed_when: false
 
-- name: Update Docker images on TrueNAS (arr, Plex, Jellyfin)
+- name: Update Docker images on TrueNAS (arr, Plex, Jellyfin, Tailscale)
   # Needs the TrueNAS inventory too: -i ansible/inventory/pve.yml -i ansible/inventory/truenas.yml
   hosts: truenas
   become: true
@@ -84,6 +84,7 @@
       - { name: arr, dir: "{{ truenas_apps_dir }}/media/arr", files: "{{ ['compose.yml'] + (['compose.gluetun.yml'] if vpn_enabled | bool else []) }}" }
       - { name: plex, dir: "{{ truenas_apps_dir }}/plex", files: [compose.yml] }
       - { name: jellyfin, dir: "{{ truenas_apps_dir }}/jellyfin", files: [compose.yml] }
+      - { name: tailscale, dir: "{{ truenas_apps_dir }}/tailscale", files: [compose.yml] }
   tasks:
     - name: Image list before the update
       ansible.builtin.command: docker images --format "{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }} {{ '{{' }}.ID{{ '}}' }}"

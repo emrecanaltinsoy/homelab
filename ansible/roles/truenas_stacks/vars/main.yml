@@ -13,7 +13,7 @@ truenas_stack_dirs:
   jellyfin: jellyfin
 # Set true to run the arr stack with Gluetun (compose.yml + compose.gluetun.yml).
 vpn_enabled: false
-# Which stack to start: arr, plex, jellyfin or maintainerr. Empty means prepare only.
+# Which stack to start: arr, plex, jellyfin, maintainerr or tailscale. Empty means prepare only.
 # Start them one at a time at cutover, checking each before the next (see plans/).
 truenas_start: ""
 # Services in the arr stack, without Maintainerr (it starts separately, after Plex).

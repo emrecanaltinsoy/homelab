@@ -1,5 +1,6 @@
-# Network LXC (101): Nginx Proxy Manager. Data lives next to this file, in ./data and ./letsencrypt.
-# Portainer is optional and off by default (profile "portainer").
+# Network LXC (101): Nginx Proxy Manager and Tailscale. NPM data lives next to this file, in ./data and ./letsencrypt.
+# Tailscale is a subnet router for the home LAN (TS_ROUTES). It uses host networking so the route is on this LXC's
+# interface. Needs /dev/net/tun in the LXC (see docs/apps.md#network-lxc-101). Sign in by hand, see docs/apps.md.
 services:
   nginx-proxy-manager:
     image: jc21/nginx-proxy-manager:latest
@@ -13,16 +14,19 @@ services:
       - ./data:/data
       - ./letsencrypt:/etc/letsencrypt
 
-  portainer:
-    image: portainer/portainer-ce:latest
-    container_name: portainer
-    profiles: ["portainer"]
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale
     restart: unless-stopped
-    ports:
-      - 9443:9443 # Portainer web UI (HTTPS)
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - TS_HOSTNAME=network
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=false
+      - TS_ROUTES=192.168.1.0/24 # approve this route in the Tailscale admin console
     volumes:
-      - portainer_data:/data
-      - /var/run/docker.sock:/var/run/docker.sock
-
-volumes:
-  portainer_data:
+      - ./tailscale:/var/lib/tailscale
