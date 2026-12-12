@@ -15,12 +15,6 @@ output "guests" {
       ip   = var.homeassistant_ip
       mac  = proxmox_virtual_environment_vm.homeassistant.network_device[0].mac_address
     }
-    media = {
-      kind = "lxc"
-      id   = var.media_ct_id
-      ip   = var.media_ip
-      mac  = module.media.mac_address
-    }
     network = {
       kind = "lxc"
       id   = var.network_ct_id

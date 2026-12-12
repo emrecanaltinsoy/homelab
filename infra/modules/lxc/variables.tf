@@ -1,4 +1,4 @@
-# Inputs for one LXC container. Each container has its own file (media.tf, network.tf, ...) with the values for that machine.
+# Inputs for one LXC container. Each container has its own file (network.tf, gitea.tf, ...) with the values for that machine.
 
 variable "node_name" {
   description = "Proxmox node name."

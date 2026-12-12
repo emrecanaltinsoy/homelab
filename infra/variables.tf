@@ -29,39 +29,15 @@ variable "container_storage" {
 }
 
 variable "data_pool" {
-  description = "ZFS pool for the data volumes (media 700G and gitea 50G). Used for new volumes on a fresh host."
+  description = "ZFS pool for the data volumes (gitea 50G). Used for new volumes on a fresh host."
   type        = string
   default     = "vault"
-}
-
-variable "media_volume" {
-  description = "Existing volume for /data in LXC 100 (on data_pool)."
-  type        = string
-  default     = "vault:subvol-100-disk-0"
 }
 
 variable "gitea_data_volume" {
   description = "Data volume for /gitea in LXC 103. The default is the existing volume. On a fresh host, the volume is allocated on data_pool."
   type        = string
   default     = "vault:subvol-103-disk-0"
-}
-
-variable "docker_volume" {
-  description = "Existing volume for /docker in LXC 100 (on container_storage)."
-  type        = string
-  default     = "local-lvm:vm-100-disk-1"
-}
-
-variable "media_data_size" {
-  description = "Size of the /data volume in LXC 100 (used when a new volume is created)."
-  type        = string
-  default     = "700G"
-}
-
-variable "media_docker_size" {
-  description = "Size of the /docker volume in LXC 100."
-  type        = string
-  default     = "40G"
 }
 
 variable "gitea_data_size" {
@@ -71,18 +47,12 @@ variable "gitea_data_size" {
 }
 
 variable "fresh_host" {
-  description = "Set true on a new Proxmox host. Skips the imports for machines that only exist on the live host, and creates new data volumes (media and gitea) on data_pool. Leave false on the live host."
+  description = "Set true on a new Proxmox host. Skips the imports for machines that only exist on the live host, and creates new data volumes (gitea) on data_pool. Leave false on the live host."
   type        = bool
   default     = false
 }
 
 # --- Guest IDs and sizes ------------------------------------------------------------------
-
-variable "media_ct_id" {
-  description = "Container ID of the media LXC (Samba)."
-  type        = number
-  default     = 100
-}
 
 variable "network_ct_id" {
   description = "Container ID of the network LXC (Nginx Proxy Manager)."
@@ -115,7 +85,7 @@ variable "homepage_ct_id" {
 }
 
 variable "lxc_sizes" {
-  description = "CPU, RAM, swap, and root disk (GB) for each container. Keys: media, network, gitea, homepage."
+  description = "CPU, RAM, swap, and root disk (GB) for each container. Keys: network, gitea, homepage."
   type = map(object({
     cores     = number
     memory    = number
@@ -123,7 +93,6 @@ variable "lxc_sizes" {
     disk_size = number
   }))
   default = {
-    media    = { cores = 1, memory = 2048, swap = 1024, disk_size = 32 }
     network  = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
     gitea    = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
     homepage = { cores = 2, memory = 2048, swap = 512, disk_size = 8 }
@@ -197,7 +166,7 @@ variable "backup_schedule" {
 variable "backup_guest_ids" {
   description = "Guest IDs included in the nightly backup job."
   type        = list(string)
-  default     = ["100", "101", "103", "104", "105"]
+  default     = ["101", "103", "104", "105"]
 }
 
 variable "backup_job_id" {
@@ -214,11 +183,6 @@ variable "pve_address" {
 
 variable "servarr_ip" {
   description = "LAN address of servarr. Reserve it on the router for the MAC from the guests output."
-  type        = string
-}
-
-variable "media_ip" {
-  description = "LAN address of the media LXC. Reserve it on the router for the MAC from the guests output."
   type        = string
 }
 

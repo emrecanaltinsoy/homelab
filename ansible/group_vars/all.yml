@@ -20,11 +20,6 @@ timezone: Europe/Madrid
 gitea_domain: gitea.emrecanaltinsoy.com
 gitea_no_reply_address: emrecanaltinsoy@gmail.com
 
-# Samba share served by the media LXC and mounted on servarr at /data.
-smb_share_name: data
-smb_mountpoint: /data
-# Owner of the share files, and the UID/GID the containers run as (PUID/PGID).
+# UID/GID the containers run as (PUID/PGID), and the owner of the container config files.
 service_uid: 1000
 service_gid: 1000
-# Credentials file for the CIFS mount on servarr (created from sops).
-smb_credentials_file: "/home/{{ ansible_user }}/.smbcredentials"

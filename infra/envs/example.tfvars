@@ -8,7 +8,6 @@ pve_address = "192.168.1.x"
 
 # LAN addresses. Reserve each one on the router for the MAC from the guests output.
 servarr_ip       = "192.168.1.x"
-media_ip         = "192.168.1.x"
 network_ip       = "192.168.1.x"
 gitea_ip         = "192.168.1.x"
 homepage_ip      = "192.168.1.x"

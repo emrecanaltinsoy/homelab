@@ -9,7 +9,7 @@
 # Take a snapshot or a vzdump first. See docs/deploy.md (Updating).
 
 - name: Update apt packages on every Linux host
-  hosts: servarr:media:network:gitea:homepage
+  hosts: servarr:network:gitea:homepage
   become: true
   tasks:
     - name: Upgrade packages

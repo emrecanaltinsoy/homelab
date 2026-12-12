@@ -1,6 +1,6 @@
 ---
 # First-run setup for a fresh media LXC (created by Tofu from the Debian template).
-# Runs as root (the key and root password come from infra/media.tf). Creates the admin
+# Runs as root (the key and root password come from the Tofu module for the container). Creates the admin
 # user, sudo, and SSH key. Idempotent: on the live container it changes nothing except
 # what's missing.
 

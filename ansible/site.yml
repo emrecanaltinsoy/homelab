@@ -1,5 +1,5 @@
 ---
-# Servarr (Pulse only), and the media LXC (Samba for the old /data share).
+# Servarr (Pulse only). The media stacks run on TrueNAS, see truenas.yml.
 # The arr, Plex, Jellyfin, Seerr and Maintainerr stacks run on TrueNAS now. They're deployed with
 # ansible/truenas.yml, and their wiring and updates run from there too.
 - name: Bootstrap servarr host (user, Docker, CIFS mount)
@@ -13,10 +13,4 @@
   become: false
   roles:
     - pulse
-
-- name: Configure Samba on the media LXC
-  hosts: media
-  become: true
-  roles:
-    - samba
 

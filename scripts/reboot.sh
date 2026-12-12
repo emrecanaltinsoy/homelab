@@ -4,7 +4,7 @@
 # that a reboot is needed. Asks for the sudo password.
 #
 #   scripts/reboot.sh servarr
-#   scripts/reboot.sh servarr media
+#   scripts/reboot.sh servarr
 #
 # Servarr reboot takes every media stack down for a few minutes. Hosts that aren't in
 # update.yml (homeassistant) are not handled here.

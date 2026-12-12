@@ -87,31 +87,6 @@
     key: "{{ lookup('ansible.builtin.file', bootstrap_ssh_pubkey) }}"
   when: lookup('ansible.builtin.file', bootstrap_ssh_pubkey, errors='ignore') != ''
 
-- name: Decrypt Samba credentials on the controller
-  ansible.builtin.command:
-    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/../ansible/secrets/smb.env.sops
-  delegate_to: localhost
-  become: false
-  check_mode: false  # read-only; needed so check runs get the credentials too
-  changed_when: false
-  register: smb_env
-  no_log: true
-
-- name: Set Samba credential facts
-  ansible.builtin.set_fact:
-    smb_user: "{{ (smb_env.stdout | regex_findall('(?m)^SMB_USER=(.*)$')) | first }}"
-    smb_password: "{{ (smb_env.stdout | regex_findall('(?m)^SMB_PASSWORD=(.*)$')) | first }}"
-  no_log: true
-
-- name: Write Samba credentials file (mode 600)
-  ansible.builtin.template:
-    src: smbcredentials.j2
-    dest: "{{ smb_credentials_file }}"
-    owner: "{{ bootstrap_user }}"
-    group: "{{ bootstrap_user }}"
-    mode: "0600"
-  no_log: true
-
 - name: Install extra kernel modules (nls_utf8 for the CIFS mount, missing on cloud kernels)
   ansible.builtin.apt:
     name: "linux-modules-extra-{{ ansible_kernel }}"
@@ -128,27 +103,3 @@
     name: i915
     state: present
     persistent: present
-
-- name: Ensure the /data mount point exists (automount needs it)
-  ansible.builtin.file:
-    path: "{{ smb_mountpoint }}"
-    state: directory
-    mode: "0755"
-
-- name: Ensure /data CIFS entry in fstab (automount, not mounted here)
-  ansible.posix.mount:
-    path: "{{ smb_mountpoint }}"
-    src: "{{ smb_server }}"
-    fstype: cifs
-    opts: "uid={{ service_uid }},gid={{ service_gid }},credentials={{ smb_credentials_file }},_netdev,nofail,x-systemd.automount,iocharset=utf8"
-    dump: "0"
-    passno: "0"
-    state: present
-  notify: Reload systemd
-
-- name: Reload systemd and start the /data automount (fstab entries are only started at boot)
-  ansible.builtin.systemd:
-    name: "{{ smb_mountpoint | trim('/') | replace('/', '-') }}.automount"
-    daemon_reload: true
-    enabled: true
-    state: started

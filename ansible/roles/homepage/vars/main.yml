@@ -18,7 +18,6 @@ homepage_machines:
   - { name: "Proxmox (pve)", kind: "PVE node", id: "-", host: "{{ hostvars['pve'].ansible_host }}", href: "https://{{ hostvars['pve'].ansible_host }}:8006" }
   - { name: "servarr", kind: "VM 104", id: 104, host: "{{ hostvars['servarr'].ansible_host }}", href: "" }
   - { name: "truenas", kind: "NAS", id: "-", host: "{{ hostvars['truenas'].ansible_host }}", href: "https://{{ hostvars['truenas'].ansible_host }}" }
-  - { name: "media", kind: "LXC 100", id: 100, host: "{{ hostvars['media'].ansible_host }}", href: "" }
   - { name: "network", kind: "LXC 101", id: 101, host: "{{ hostvars['network'].ansible_host }}", href: "http://{{ hostvars['network'].ansible_host }}:81" }
   - { name: "gitea", kind: "LXC 103", id: 103, host: "{{ hostvars['gitea'].ansible_host }}", href: "http://{{ hostvars['gitea'].ansible_host }}:3000" }
   - { name: "homeassistant", kind: "VM 105", id: 105, host: "{{ hostvars['homeassistant'].ansible_host }}", href: "http://{{ hostvars['homeassistant'].ansible_host }}:8123" }
