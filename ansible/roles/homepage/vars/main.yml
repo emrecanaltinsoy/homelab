@@ -16,7 +16,7 @@ homepage_yaml_key_regex: '(?m)^\s*apikey:\s*["'']?([^"''\s]+)'
 # VM and container IDs are the Proxmox IDs (Tofu, infra/*.tf).
 homepage_machines:
   - { name: "Proxmox (pve)", kind: "PVE node", id: "-", host: "{{ hostvars['pve'].ansible_host }}", href: "https://{{ hostvars['pve'].ansible_host }}:8006" }
-  - { name: "servarr", kind: "VM 104", id: 104, host: "{{ hostvars['servarr'].ansible_host }}", href: "" }
+  - { name: "pulse", kind: "LXC 106", id: 106, host: "{{ hostvars['pulse'].ansible_host }}", href: "http://{{ hostvars['pulse'].ansible_host }}:7655" }
   - { name: "truenas", kind: "NAS", id: "-", host: "{{ hostvars['truenas'].ansible_host }}", href: "https://{{ hostvars['truenas'].ansible_host }}" }
   - { name: "network", kind: "LXC 101", id: 101, host: "{{ hostvars['network'].ansible_host }}", href: "http://{{ hostvars['network'].ansible_host }}:81" }
   - { name: "gitea", kind: "LXC 103", id: 103, host: "{{ hostvars['gitea'].ansible_host }}", href: "http://{{ hostvars['gitea'].ansible_host }}:3000" }
@@ -42,7 +42,7 @@ homepage_services:
       - { name: Maintainerr, host: truenas, port: 6246, icon: maintainerr.png, description: "Media cleanup" }
   - group: Infrastructure
     entries:
-      - { name: Pulse, host: servarr, port: 7655, icon: pulse.png, description: "Monitoring" }
+      - { name: Pulse, host: pulse, port: 7655, icon: pulse.png, description: "Monitoring" }
       - { name: Nginx Proxy Manager, host: network, port: 81, icon: nginx-proxy-manager.png, description: "Reverse proxy" }
       - { name: Gitea, host: gitea, port: 3000, icon: gitea.png, description: "Git server" }
       - { name: Home Assistant, host: homeassistant, port: 8123, icon: home-assistant.png, description: "Home automation" }

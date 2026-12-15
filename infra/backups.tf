@@ -9,5 +9,5 @@ resource "proxmox_backup_job" "nightly" {
   vmid           = var.backup_guest_ids
   prune_backups  = { "keep-last" = "3" }
   notes_template = "{{guestname}} {{vmid}} nightly"
-  comment        = "Nightly backup: servarr, network, gitea, homeassistant (managed by OpenTofu)"
+  comment        = "Nightly backup: network, gitea, homeassistant, pulse, homarr (managed by OpenTofu)"
 }

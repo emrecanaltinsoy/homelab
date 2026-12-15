@@ -3,7 +3,7 @@
 # value here, plus the Tofu variables (infra/variables.tf) and the addresses in
 # infra/envs/<node>.tfvars (Tofu) and ansible/inventory/<node>.yml (generated). Compose files and sops values have their own notes in the README.
 
-# Admin user on every Linux machine (VMs and containers). Created by cloud-init (servarr) or
+# Admin user on every Linux machine (VMs and containers). Created by cloud-init (VMs) or
 # by lxc-bootstrap.yml (containers). Keep it equal to admin_user in infra/variables.tf.
 admin_user: emrecan
 

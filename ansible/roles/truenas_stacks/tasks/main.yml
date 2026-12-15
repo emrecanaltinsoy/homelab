@@ -1,7 +1,7 @@
 ---
 # TrueNAS stacks (arr, plex, jellyfin). Prepares the host only: directories, compose files and
 # .env. Nothing is started here. Containers start in the cutover, after the copy is verified
-# and the servarr stacks are stopped (see docs/deploy.md).
+# (see docs/deploy.md).
 
 - name: Check the media dataset is mounted (ZFS filesystem)
   ansible.builtin.shell: findmnt -n -o FSTYPE -T {{ truenas_data_dir }} | tail -n 1

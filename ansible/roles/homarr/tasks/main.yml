@@ -1,0 +1,40 @@
+---
+# Homarr in Docker, in the homarr LXC (nesting enabled in Tofu). Test install, run next to Homepage.
+# Creates only what's missing: the secret key is generated once and never replaced, or the
+# stored secrets in appdata would no longer decrypt.
+
+- name: Create the Homarr folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ homarr_dir }}"
+    - "{{ homarr_dir }}/appdata"
+
+- name: Write the secret key (.env, mode 0600, only if missing)
+  ansible.builtin.copy:
+    dest: "{{ homarr_dir }}/.env"
+    content: "SECRET_ENCRYPTION_KEY={{ lookup('ansible.builtin.password', '/dev/null', chars=['0123456789abcdef'], length=64) }}\n"
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Write the compose file (pinned image)
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ homarr_dir }}/compose.yml"
+    mode: "0644"
+  notify: Restart homarr
+
+- name: Bring up the Homarr stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ homarr_dir }}"
+    pull: missing
+    state: present
+
+- name: Wait for Homarr to answer
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: "{{ homarr_port }}"
+    timeout: 120

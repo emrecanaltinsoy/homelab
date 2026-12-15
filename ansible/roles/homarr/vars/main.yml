@@ -1,0 +1,5 @@
+---
+# Homarr dashboard (test, LXC 108), run from the official Docker image (tag latest). ansible/update.yml
+# pulls new versions. Release notes: https://github.com/homarr-labs/homarr/releases
+homarr_dir: /opt/homarr              # compose project; appdata/ is bind-mounted (Homarr's config DB)
+homarr_port: 7575                    # published on the host (Homarr listens on 7575 in the container)

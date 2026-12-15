@@ -3,10 +3,9 @@
 # and --limit for those hosts. It upgrades apt first, then reboots a host only if it reports
 # that a reboot is needed. Asks for the sudo password.
 #
-#   scripts/reboot.sh servarr
-#   scripts/reboot.sh servarr
+#   scripts/reboot.sh pulse
 #
-# Servarr reboot takes every media stack down for a few minutes. Hosts that aren't in
+# Pulse is the only service on its LXC, so a reboot only pauses monitoring. Hosts that aren't in
 # update.yml (homeassistant) are not handled here.
 # NODE selects the inventory (default pve).
 set -euo pipefail

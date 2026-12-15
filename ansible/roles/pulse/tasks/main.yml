@@ -1,5 +1,6 @@
 ---
-# Pulse stack. Data stays in place at {{ pulse_dir }}/pulse-data (not managed here).
+# Pulse stack, in the pulse LXC (nesting enabled in Tofu). Data stays in place at
+# {{ pulse_dir }}/pulse-data (not managed here: copy it over from the old VM, see docs/apps.md).
 
 - name: Ensure Pulse stack directory exists
   ansible.builtin.file:

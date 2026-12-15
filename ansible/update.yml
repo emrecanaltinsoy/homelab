@@ -1,7 +1,7 @@
 # Update packages and Docker images. Run by hand, never on a timer.
 #   ansible-playbook -i ansible/inventory/pve.yml ansible/update.yml -K
 #   --check                    dry run for apt (Docker pulls are skipped in check mode)
-#   --limit servarr            one host only
+#   --limit pulse              one host only
 #   -e update_reboot=true      reboot a host when apt needs it (off by default)
 #
 # Every stack is pulled and recreated with its own compose project, the same way its role
@@ -9,7 +9,7 @@
 # Take a snapshot or a vzdump first. See docs/deploy.md (Updating).
 
 - name: Update apt packages on every Linux host
-  hosts: servarr:network:gitea:homepage
+  hosts: pulse:homarr:network:gitea:homepage
   become: true
   tasks:
     - name: Upgrade packages
@@ -32,8 +32,8 @@
         msg: "{{ inventory_hostname }} needs a reboot. Run again with -e update_reboot=true --limit {{ inventory_hostname }}, or reboot it yourself."
       when: update_reboot_flag.stat.exists and not (update_reboot | default(false) | bool)
 
-- name: Update Docker images on servarr (VM 104, Pulse only)
-  hosts: servarr
+- name: Update Docker images on the pulse LXC (106)
+  hosts: pulse
   become: true
   vars_files:
     - roles/pulse/vars/main.yml
@@ -143,6 +143,22 @@
     - name: Pull and recreate the Homepage stack
       community.docker.docker_compose_v2:
         project_src: "{{ homepage_dir }}"
+        pull: always
+        state: present
+
+    - name: Remove dangling images left by the update
+      ansible.builtin.command: docker image prune -f
+      changed_when: false
+
+- name: Update Docker images on the homarr LXC (108)
+  hosts: homarr
+  become: true
+  vars_files:
+    - roles/homarr/vars/main.yml
+  tasks:
+    - name: Pull and recreate the Homarr stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ homarr_dir }}"
         pull: always
         state: present
 

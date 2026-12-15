@@ -1,0 +1,8 @@
+# Homarr dashboard test (LXC 108). A second dashboard next to Homepage, to compare before
+# deciding whether Homepage goes. Standalone, not part of site.yml:
+#   ansible-playbook -i inventory/<node>.yml homarr.yml -K
+- name: Deploy Homarr on the homarr LXC
+  hosts: homarr
+  become: true
+  roles:
+    - homarr

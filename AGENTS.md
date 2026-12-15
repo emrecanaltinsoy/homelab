@@ -15,7 +15,8 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-
 | Host | What it runs | Address |
 |------|--------------|---------|
 | pve (Proxmox 8.4) | hypervisor, ZFS `vault` pool, backups | <pve-ip> |
-| servarr (VM 104) | Pulse only | <servarr-ip> |
+| pulse (LXC 106) | Pulse only | <pulse-ip> |
+| homarr (LXC 108) | Homarr, a test dashboard next to Homepage | <homarr-ip> |
 | TrueNAS 25.10.8 (own hardware, not a VM) | arr stack, Plex, Jellyfin, Seerr, Maintainerr, Tailscale, with `/data` on the `media/data` dataset | <truenas-ip> |
 | network (LXC 101) | Nginx Proxy Manager, Tailscale (subnet router) | <network-ip> |
 | gitea (LXC 103) | Gitea, native install | <gitea-ip> |
@@ -30,7 +31,7 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-
 
 - **Containers run on TrueNAS directly, with Docker Compose.** No VM in between. The alternative (a VM on TrueNAS) was discussed and rejected for now, because iGPU passthrough would take the GPU away from the host.
 - **Containers run as UID/GID 568** (the TrueNAS `apps` user), not 1000. The NFS export maps all writes to 568.
-- **`/data` is mounted from `${DATA_DIR:-/data}`.** On TrueNAS, `DATA_DIR=/mnt/media/data`. Servarr doesn't set it, so it keeps the default.
+- **`/data` is mounted from `${DATA_DIR:-/data}`.** On TrueNAS, `DATA_DIR=/mnt/media/data`. Nothing else sets it, so it keeps the default.
 - **Ansible only creates what should exist.** Removals are done by hand. Don't add tasks that delete things, and don't re-add deleted roles or plays.
 - **Maintainerr deletion rules stay on "Do nothing" until checked.** It runs on a schedule.
 - **Snapshots, not backups, for the media** (weekly, `media/data` and `apps`). A second copy is open, but not planned now.
@@ -39,7 +40,7 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-
 ## Working with the owner
 
 - The owner runs commands on pve and TrueNAS, and pastes the output back. Give commands, don't assume they've run.
-- `sudo` on TrueNAS and servarr needs the password, and Ansible needs `-K`. Check-mode runs (`--check --diff`) are the default way to test Ansible changes.
+- `sudo` on TrueNAS and the LXCs needs the password, and Ansible needs `-K`. Check-mode runs (`--check --diff`) are the default way to test Ansible changes.
 - Syntax checks (`ansible-playbook --syntax-check`, `bash -n`, `python3 -m py_compile`, `tofu validate`) don't touch hosts, and are fine to run without asking.
 - Don't run `ansible-playbook` (even with `--check`) or anything on pve without the owner's go-ahead.
 - Screenshots arrive as `/tmp/pi-clipboard-*.png`. Read them with the `read` tool.
@@ -64,8 +65,8 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-
 
 - `ansible/roles/truenas_stacks/` prepares the TrueNAS stacks (folders, compose, `.env`). Its vars hold the paths and IDs. Stacks start one at a time with `-e truenas_start=<stack>`.
 - `ansible/truenas.yml`: arr seeding, preparation, first run (`-e first_run=true`), wiring (`-e wire_apps=true`).
-- `ansible/site.yml`: Pulse on servarr, NPM on network, Gitea on gitea.
-- `ansible/update.yml`: apt on all Linux hosts, Docker stacks on servarr, TrueNAS and network, Homepage on its own.
+- `ansible/site.yml`: Pulse on pulse, NPM on network, Gitea on gitea. `ansible/homarr.yml`: Homarr (standalone).
+- `ansible/update.yml`: apt on all Linux hosts, Docker stacks on pulse, homarr, TrueNAS, network and homepage.
 - `scripts/fresh-host/`: numbered steps for a fresh Proxmox node, plus step 20 for the TrueNAS stacks.
-- `docs/truenas.md`: the TrueNAS setup, the copy, the cutover and the fresh-install sequence.
+- `docs/truenas.md`: the TrueNAS setup, stack notes and the fresh-install sequence.
 - `docs/` otherwise covers Proxmox, Tofu, backups, apps and the new-host steps.

@@ -70,7 +70,7 @@ It stops before changing anything if the login fails. Run it on a rebuild before
 
 ## Rebuild order
 
-1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K` (servarr Pulse), then `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e truenas_start=arr` (and `plex`, `jellyfin`, `maintainerr`).
+1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K` (Pulse), then `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e truenas_start=arr` (and `plex`, `jellyfin`, `maintainerr`).
 2. Set the qBittorrent password with `scripts/set-qbittorrent-password.py`.
 3. Wire the apps: `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e wire_apps=true`.
 4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun. Steps 1 and 3 use the TrueNAS playbook for the arr stack.
@@ -88,8 +88,6 @@ The `gitea` role (`ansible/roles/gitea`) manages it, and creates only what's mis
 
 **Setup on a new container:** bootstrap it first (`lxc-bootstrap.yml`, see [Proxmox](infra.md#fresh-host)), then run `site.yml --limit gitea -K`.
 
-**Moving the repos** (done on Dec 6, for reference): stop Gitea, copy `/var/lib/gitea/data/gitea-repositories` to `/gitea/repositories`, set `ROOT` in `app.ini`, run `gitea admin regenerate hooks`, then start Gitea. Check that repos clone.
-
 ## Network LXC (101)
 
 Nginx Proxy Manager and Tailscale run here from `network/compose.yml`, deployed by the `network` role to `/docker/network`. The role installs Docker from Docker's Debian repository if it's missing, so a fresh container needs nothing by hand. Its data is in `/docker/network/data` and `/docker/network/letsencrypt`, and it's never overwritten by the role. Tailscale's state is in `/docker/network/tailscale`.
@@ -105,8 +103,6 @@ pct exec 101 -- passwd emrecan   # type the admin password (from sops), not the 
 Then check: `ssh emrecan@<network-ip> id`.
 
 **Gitea (103, `<gitea-ip>`)** was set up the same way, with `103` in place of `101` and the address above. Its user has sudo but no `docker` group, because gitea doesn't run Docker. Check with `ssh emrecan@<gitea-ip> 'id && sudo -v && echo sudo-ok'`.
-
-**Cut-over (done):** the old NPM stack on the LXC was moved to `/docker/network` with the data copied across. That's finished, so there are no steps here.
 
 ### Tailscale (subnet router)
 
@@ -135,8 +131,6 @@ Check from a device on the tailnet: `ping 192.168.1.114` (pve), `http://<network
 
 ## Rotating the Cloudflare token (NPM certificates)
 
-## Rotating the Cloudflare token (NPM certificates)
-
 NPM uses one Cloudflare API token to prove domain ownership for the wildcard certificate (DNS challenge). The token is stored in `ansible/secrets/apps.env.sops` as `CLOUDFLARE_API_TOKEN`. The network role writes it to `/docker/network/letsencrypt/credentials/credentials-1` on every run, so the sops value is the source of truth.
 
 1. In Cloudflare, create a new token: **My Profile → API Tokens → Create Token**, with `Zone → DNS → Edit` and `Zone → Zone → Read`, limited to the domain.
@@ -162,8 +156,8 @@ Dashboard for the homelab: every machine (with its VM or container ID and addres
 - **Version:** Homepage runs `ghcr.io/gethomepage/homepage:latest`, like the other stacks. `ansible/update.yml` pulls new versions (see [Deploy](deploy.md#updating)).
 - **Host names:** Homepage rejects any Host header it doesn't know, so it answers "Host validation failed" through the proxy. Add the name you open it at to `homepage_extra_allowed_hosts` in `ansible/roles/homepage/vars/main.yml` (currently `homepage.emrecanaltinsoy.com`), then run `ansible/homepage.yml`.
 - **Config:** `services.yaml`, `settings.yaml`, and `widgets.yaml` under `/opt/homepage/config`, written by Ansible on every run. Edit the lists in `roles/homepage/vars/main.yml`, not the files on the host.
-- **Machines:** the list is in `homepage_machines` (Proxmox node, servarr 104, TrueNAS, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml` and `ansible/inventory/truenas.yml`. Each machine shows a ping status. The Proxmox node also shows the cluster widget (VM and container counts, node CPU and memory).
-- **Services:** web UIs on TrueNAS (media and arr apps), servarr (Pulse), network, gitea, and Home Assistant. Each entry's status badge comes from `siteMonitor`, which must be a full URL. Plex is checked at `/identity` and the arr apps at `/ping`, because their front pages need a login and would show as errors. Tautulli is left out because it stays off (see [Deploy](deploy.md#tautulli)).
+- **Machines:** the list is in `homepage_machines` (Proxmox node, pulse 106, TrueNAS, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml` and `ansible/inventory/truenas.yml`. Each machine shows a ping status. The Proxmox node also shows the cluster widget (VM and container counts, node CPU and memory).
+- **Services:** web UIs on TrueNAS (media and arr apps), pulse (Pulse), network, gitea, and Home Assistant. Each entry's status badge comes from `siteMonitor`, which must be a full URL. Plex is checked at `/identity` and the arr apps at `/ping`, because their front pages need a login and would show as errors. Tautulli is left out because it stays off (see [Deploy](deploy.md#tautulli)).
 - **Troubleshooting:** a red ERROR badge means the check failed, not necessarily that the service is down. Test the check from the Homepage container with `docker exec homepage node -e` and `fetch('http://localhost:3000/api/siteMonitor?groupName=<group>&serviceName=<name>')`. Set `LOG_LEVEL: debug` in the compose file to see the reason in the logs.
 - **Access:** `http://<homepage-ip>:3000`. The allowed hosts are set in the compose file, so the address you use must be in that list.
 - **Docker socket:** not mounted. The dashboard doesn't use Docker widgets. Adding the socket would give the container root-level access to the host.
@@ -174,26 +168,41 @@ Dashboard for the homelab: every machine (with its VM or container ID and addres
   - Not yet: Jellyfin and Seerr. Add a key to `apps.env.sops` (`JELLYFIN_API_KEY` from Dashboard, API Keys; `SEERR_API_KEY` from Settings, General), then a `widget:` entry with `type: jellyfin` or `seerr` and the matching `HOMEPAGE_VAR_*` line in `templates/env.j2`.
 - **Backups:** not in the nightly job. The config is in git, and the container can be rebuilt with the scripts.
 
+## Pulse (LXC 106)
+
+Monitoring for the Proxmox node. It runs `rcourtman/pulse` in Docker, in an unprivileged Debian 12 LXC (`infra/pulse.tf`, `nesting` on for Docker). Its address is `pulse_ip` in `infra/envs/<node>.tfvars`. The NPM entry for `pulse.emrecanaltinsoy.com` and the Homepage link point at it.
+
+- **Stack:** `/docker/homelab/pulse` (compose file from `pulse/compose.yml`, written by `ansible/roles/pulse`). Port 7655.
+- **Data:** `/docker/homelab/pulse/pulse-data`. It holds Pulse's encryption key and its config. Ansible never touches the contents. Keep a copy off the host, as with the other backups (see [Backup and recovery](backup-recovery.md)).
+- **Update:** `ansible/update.yml` (or `scripts/update.sh pulse`).
+
+## Homarr (LXC 108)
+
+A test dashboard, to compare with Homepage before deciding whether Homepage goes. Unprivileged Debian 12 LXC (`infra/homarr.tf`), stack in `/opt/homarr`, port 7575 (`ansible/roles/homarr`).
+
+- **Setup:** `ansible-playbook -i ansible/inventory/pve.yml ansible/homarr.yml -K`. Standalone, not in `site.yml`.
+- **Secret key:** `/opt/homarr/.env` holds `SECRET_ENCRYPTION_KEY`. It's generated once and never replaced, or the stored secrets stop decrypting. The config lives in `/opt/homarr/appdata`.
+- **Version:** `ghcr.io/homarr-labs/homarr:latest`. Check the image name on the Homarr docs if the pull fails.
+
 ## Tested versions
 
 Images use `latest`, so a fresh pull can move. These are the versions we've seen and tested:
 
-| App | Image | Live (servarr 104) | Rebuild test (Dec 5) |
-|-----|-------|--------------------|----------------------|
-| Jellyfin | `lscr.io/linuxserver/jellyfin:latest` | 10.10.7 | 12.4.0. The first-run wizard and sign-in work with the `Authorization` header. Newer versions reject `X-Emby-Authorization` |
-| Seerr | `ghcr.io/seerr-team/seerr:latest` | 3.5.1 | not recorded |
+| App | Image | Last seen running | Notes |
+|-----|-------|-------------------|-------|
+| Jellyfin | `lscr.io/linuxserver/jellyfin:latest` | 12.4.0 | The first-run wizard and sign-in work with the `Authorization` header. Newer versions reject `X-Emby-Authorization` |
+| Seerr | `ghcr.io/seerr-team/seerr:latest` | 3.5.1 | |
 
-When `latest` moves, rerun the rebuild test (see [New host](new-host.md#rebuild-test)) before relying on the new version. Pinning a version is an option if a new release breaks the first-run setup.
+When `latest` moves, check the apps after the update (sign-in, libraries, requests). Pinning a version is an option if a new release breaks the first-run setup.
 
 ## Manual steps
 
 These can't be automated yet, or need a person to sign in.
 
-- **iGPU passthrough** (Plex and Jellyfin hardware transcoding): add `hostpci0 = 0000:00:02` to VM 104 as `root@pam` in the Proxmox UI. The API token can't set it. Then restart the VM.
 - **Plex:** sign in and claim the server through plex.tv. Libraries point at `/data/movies`, `/data/shows`, and `/data/music`.
 - **Jellyfin and Seerr on a fresh install:** `media_first_run` runs the Jellyfin startup wizard, creates the admin and the Movies, Shows, and Music libraries, then sets Seerr up with the same admin. Run it with `-e first_run=true` on the TrueNAS playbook, after Jellyfin and Seerr are up. It only does something when Jellyfin's wizard isn't complete and Seerr isn't initialized. On a live host it does nothing. See [Deploy](deploy.md#roles).
 - **Backups:** copy the archives off the host with `scripts/pull-backups.sh` (see [Backup and recovery](backup-recovery.md#copy-archives-off-the-host)).
-- **Network LXC (101):** the raw USB serial lines in its config were unused (NPM doesn't need them, and the devices aren't on the host). They were removed on Dec 5. The backup of the original config was deleted on Dec 7.
+- **Network LXC (101):** the raw USB serial lines in its config were unused (NPM doesn't need them, and the devices aren't on the host).
 - **Home Assistant (VM 105), SSH add-on:** install *Advanced SSH & Web Terminal* in the HA UI, set `ssh.authorized_keys` to your public key, `ssh.username` to `root`, and start it (see [Home Assistant from scratch](infra.md#home-assistant-from-scratch)). The API can't do this reliably.
 - **Home Assistant (VM 105), USB stick:** add `usb0: host=10c4:ea60` as `root@pam` in the Proxmox UI (Hardware, Add, USB Device). The token can't set it, and Tofu ignores `usb` (see `infra/homeassistant.tf`). The ID is a Silicon Labs CP210x USB-serial adapter.
-- **After a servarr rebuild:** the SSH host key changes. Run `ssh-keygen -R <servarr-ip>` on this machine.
+- **After a Pulse rebuild:** the SSH host key changes. Run `ssh-keygen -R <pulse-ip>` on this machine.

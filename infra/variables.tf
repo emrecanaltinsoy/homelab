@@ -66,12 +66,6 @@ variable "gitea_ct_id" {
   default     = 103
 }
 
-variable "servarr_vm_id" {
-  description = "VM ID of servarr."
-  type        = number
-  default     = 104
-}
-
 variable "homeassistant_vm_id" {
   description = "VM ID for Home Assistant OS. 105 is the live VM; change it only for a scratch test (use a Tofu workspace, see docs/infra.md)."
   type        = number
@@ -84,8 +78,20 @@ variable "homepage_ct_id" {
   default     = 107
 }
 
+variable "pulse_ct_id" {
+  description = "Container ID of the Pulse LXC."
+  type        = number
+  default     = 106
+}
+
+variable "homarr_ct_id" {
+  description = "Container ID of the Homarr test LXC."
+  type        = number
+  default     = 108
+}
+
 variable "lxc_sizes" {
-  description = "CPU, RAM, swap, and root disk (GB) for each container. Keys: network, gitea, homepage."
+  description = "CPU, RAM, swap, and root disk (GB) for each container. Keys: network, gitea, homepage, pulse, homarr."
   type = map(object({
     cores     = number
     memory    = number
@@ -96,18 +102,19 @@ variable "lxc_sizes" {
     network  = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
     gitea    = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
     homepage = { cores = 2, memory = 2048, swap = 512, disk_size = 8 }
+    pulse    = { cores = 1, memory = 1024, swap = 512, disk_size = 16 }
+    homarr   = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
   }
 }
 
 variable "vm_sizes" {
-  description = "CPU, RAM, and disk (GB) for each VM. Keys: servarr, homeassistant."
+  description = "CPU, RAM, and disk (GB) for each VM. Keys: homeassistant."
   type = map(object({
     cores     = number
     memory    = number
     disk_size = number
   }))
   default = {
-    servarr       = { cores = 4, memory = 6144, disk_size = 50 }
     homeassistant = { cores = 2, memory = 4096, disk_size = 32 }
   }
 }
@@ -127,7 +134,7 @@ variable "debian_template_url" {
 }
 
 variable "ubuntu_image_file" {
-  description = "Ubuntu cloud image file name (on local, import). Used to create servarr from scratch."
+  description = "Ubuntu cloud image file name (on local, import). No VM uses it at the moment."
   type        = string
   default     = "noble-server-cloudimg-amd64.qcow2"
 }
@@ -164,9 +171,9 @@ variable "backup_schedule" {
 }
 
 variable "backup_guest_ids" {
-  description = "Guest IDs included in the nightly backup job."
+  description = "Guest IDs included in the nightly backup job (network, gitea, homeassistant, pulse, homarr)."
   type        = list(string)
-  default     = ["101", "103", "104", "105"]
+  default     = ["101", "103", "105", "106", "108"]
 }
 
 variable "backup_job_id" {
@@ -181,8 +188,13 @@ variable "pve_address" {
   type        = string
 }
 
-variable "servarr_ip" {
-  description = "LAN address of servarr. Reserve it on the router for the MAC from the guests output."
+variable "pulse_ip" {
+  description = "LAN address of the Pulse LXC, for the Ansible inventory. Containers get DHCP. Reserve it on the router for the MAC from the guests output (NPM and Homepage point at it)."
+  type        = string
+}
+
+variable "homarr_ip" {
+  description = "LAN address of the Homarr test LXC, for the Ansible inventory. Containers get DHCP. Reserve it on the router for the MAC from the guests output."
   type        = string
 }
 
@@ -221,7 +233,7 @@ variable "ssh_pubkey_path" {
 }
 
 variable "admin_password" {
-  description = "Password for admin_user on new VMs (needed for sudo, used by the bootstrap role with -K). Set through TF_VAR_admin_password from infra/.env.sops."
+  description = "Password for admin_user on new VMs (needed for sudo with -K). Set through TF_VAR_admin_password from infra/.env.sops."
   type        = string
   default     = null
   sensitive   = true

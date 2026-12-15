@@ -1,5 +1,4 @@
-# Ubuntu 24.04 cloud image, cached on `local` for creating VMs from scratch (see
-# the create test in the README). The test VM itself was destroyed after the test.
+# Ubuntu 24.04 cloud image on `local`. No VM uses it at the moment.
 
 resource "proxmox_download_file" "noble_cloud_image" {
   node_name    = var.pve_node

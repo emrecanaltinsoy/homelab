@@ -4,15 +4,12 @@ Back to [README](../README.md). Next: [Deploy](deploy.md).
 
 ## Layout
 
-The media stacks run on TrueNAS (arr, Plex, Jellyfin, Seerr, Maintainerr), see [TrueNAS](truenas.md). Servarr (VM 104, `<servarr-ip>`) runs Pulse only, plus the stopped copies of the old stacks until the cleanup.
+The media stacks run on TrueNAS (arr, Plex, Jellyfin, Seerr, Maintainerr), see [TrueNAS](truenas.md). Pulse runs on its own LXC (106, `<pulse-ip>`). Homarr is a test dashboard on LXC 108 (`<homarr-ip>`).
 
-On servarr:
+On the pulse LXC:
 
 ```bash
-/docker/homelab/pulse      # compose.yml, .env, pulse-data/
-/docker/homelab/media/arr  # old stack, stopped (remove after the cleanup)
-/docker/plex               # old stack, stopped
-/docker/jellyfin           # old stack, stopped
+/docker/homelab/pulse      # compose.yml, pulse-data/ (the Pulse encryption key lives here)
 ```
 
 On TrueNAS (`<truenas-ip>`), pool datasets:
@@ -42,10 +39,10 @@ On the control machine:
 - The `community.docker` and `ansible.posix` collections: `ansible-galaxy collection install community.docker ansible.posix`
 - Your age private key at `~/.config/sops/age/keys.txt`. Keep a backup in a password manager.
 
-On `servarr`:
+On the pulse, homarr, network, gitea and homepage LXCs:
 
-- SSH key login for the Ansible user (`emrecan`)
-- Docker and Docker Compose (the bootstrap role installs them if missing)
+- SSH key login for the admin user (`emrecan`), set up by `ansible/lxc-bootstrap.yml`
+- Docker and Docker Compose (the `docker` role installs them if missing)
 
 ## Secrets
 

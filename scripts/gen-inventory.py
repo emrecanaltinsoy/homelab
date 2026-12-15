@@ -17,7 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 # Ansible inventory names. Each is a key in the Tofu "guests" output.
-GUEST_HOSTS = ["servarr", "network", "gitea", "homepage", "homeassistant"]
+GUEST_HOSTS = ["pulse", "homarr", "network", "gitea", "homepage", "homeassistant"]
 # Machines that log in as root (Proxmox host and Home Assistant OS).
 ROOT_HOSTS = {"homeassistant"}
 

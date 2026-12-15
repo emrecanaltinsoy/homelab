@@ -3,12 +3,6 @@
 output "guests" {
   description = "Every guest on this node: type, ID, LAN address (from infra/envs), and the MAC PVE assigned."
   value = {
-    servarr = {
-      kind = "vm"
-      id   = var.servarr_vm_id
-      ip   = var.servarr_ip
-      mac  = proxmox_virtual_environment_vm.servarr.network_device[0].mac_address
-    }
     homeassistant = {
       kind = "vm"
       id   = var.homeassistant_vm_id
@@ -32,6 +26,18 @@ output "guests" {
       id   = var.homepage_ct_id
       ip   = var.homepage_ip
       mac  = module.homepage.mac_address
+    }
+    pulse = {
+      kind = "lxc"
+      id   = var.pulse_ct_id
+      ip   = var.pulse_ip
+      mac  = module.pulse.mac_address
+    }
+    homarr = {
+      kind = "lxc"
+      id   = var.homarr_ct_id
+      ip   = var.homarr_ip
+      mac  = module.homarr.mac_address
     }
   }
 }

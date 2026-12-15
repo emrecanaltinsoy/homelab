@@ -1,15 +1,9 @@
 ---
-# Servarr (Pulse only), NPM on network and Gitea on gitea. The media stacks run on TrueNAS, see
-# ansible/truenas.yml.
-- name: Bootstrap servarr host (user, Docker)
-  hosts: servarr
+# Pulse on the pulse LXC, NPM on network and Gitea on gitea. The media stacks run on TrueNAS, see
+# ansible/truenas.yml. Each container gets its admin user first (ansible/lxc-bootstrap.yml).
+- name: Deploy Pulse on the pulse LXC
+  hosts: pulse
   become: true
-  roles:
-    - bootstrap
-
-- name: Deploy Pulse on servarr
-  hosts: servarr
-  become: false
   roles:
     - pulse
 

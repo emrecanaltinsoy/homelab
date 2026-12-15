@@ -1,10 +1,3 @@
-# One-time import of the existing servarr VM. Safe to keep; Tofu ignores it after import.
-import {
-  for_each = var.fresh_host ? toset([]) : toset(["live"])
-  to       = proxmox_virtual_environment_vm.servarr
-  id       = "${var.pve_node}/${var.servarr_vm_id}"
-}
-
 # Backup storage on the vault pool.
 import {
   for_each = var.fresh_host ? toset([]) : toset(["live"])

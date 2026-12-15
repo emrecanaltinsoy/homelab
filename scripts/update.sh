@@ -3,7 +3,7 @@
 #
 #   scripts/update.sh                   all hosts
 #   scripts/update.sh --check           dry run (Docker pulls are skipped in check mode)
-#   scripts/update.sh servarr network   only these hosts
+#   scripts/update.sh pulse network    only these hosts
 #
 # NODE selects the inventory (default pve). Reboots are not done here: see scripts/reboot.sh.
 set -euo pipefail

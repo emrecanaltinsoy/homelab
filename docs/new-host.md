@@ -2,7 +2,7 @@
 
 Back to [README](../README.md). Previous: [Apps](apps.md).
 
-In these docs, `<pve-ip>`, `<servarr-ip>`, `<network-ip>`, `<gitea-ip>`, `<homepage-ip>`, and `<homeassistant-ip>` are the values in the node's `infra/envs/<node>.tfvars` (the live node's values are in `infra/envs/pve.tfvars`, which is gitignored).
+In these docs, `<pve-ip>`, `<pulse-ip>`, `<homarr-ip>`, `<network-ip>`, `<gitea-ip>`, `<homepage-ip>`, and `<homeassistant-ip>` are the values in the node's `infra/envs/<node>.tfvars` (the live node's values are in `infra/envs/pve.tfvars`, which is gitignored).
 
 Use this when moving to a new network, a new Proxmox node, or a new machine. Each value is set in one place, and the table says where.
 
@@ -15,17 +15,15 @@ Use this when moving to a new network, a new Proxmox node, or a new machine. Eac
 | Time zone | `ansible/group_vars/all.yml` (`timezone`) | `Europe/Madrid` | Ansible sets `TZ` for the arr, Plex, and Jellyfin stacks. The `.env` files keep their own value, but it's overridden. |
 | Gitea domain and no-reply address | `ansible/group_vars/all.yml` | `gitea.emrecanaltinsoy.com` | |
 | Proxmox node, bridge, storages, data pool | `infra/variables.tf` | node `pve`, bridge `vmbr0`, `local-lvm`, pool `vault`, `vault-backups` | Defaults match the live host. `fresh_host` and `data_pool` cover a new host. |
-| VM and container IDs, sizes | `infra/variables.tf` | servarr 104, network 101, gitea 103, homepage 107, homeassistant 105; sizes in `lxc_sizes` and `vm_sizes` | Defaults match the live host. |
+| VM and container IDs, sizes | `infra/variables.tf` | pulse 106, homarr 108, network 101, gitea 103, homepage 107, homeassistant 105; sizes in `lxc_sizes` and `vm_sizes` | Defaults match the live host. |
 | Fresh host | `infra/envs/<node>.tfvars` or `-var fresh_host=true` | `false` | Set `true` on a new node. Skips live-only imports and creates new data volumes on `data_pool`. See [Proxmox](infra.md#fresh-host). |
-| Backup target and job | `infra/envs/<node>.tfvars` (`backup_path`, `backup_job_id`), `infra/variables.tf` (guests, schedule) | `/vault/backups`, guests 101, 103, 104, 105, nightly at 03:00 | Generate a new `backup_job_id` with `uuidgen` on a new node. Step 1 creates the ZFS dataset from `backup_path`. |
+| Backup target and job | `infra/envs/<node>.tfvars` (`backup_path`, `backup_job_id`), `infra/variables.tf` (guests, schedule) | `/vault/backups`, guests 101, 103, 105, 106, 108, nightly at 03:00 | Generate a new `backup_job_id` with `uuidgen` on a new node. Step 1 creates the ZFS dataset from `backup_path`. |
 | Proxmox API endpoint and token | `infra/.env.sops` | sops | Create the token on the new node with the `TofuHomelab` role (see [Proxmox](infra.md#the-api-token)). |
 | Homepage Proxmox token | `ansible/secrets/apps.env.sops` (`HOMEPAGE_PVE_TOKEN_ID`, `HOMEPAGE_PVE_TOKEN_SECRET`) | read-only `homepage@pve!dashboard` | Created by hand on the node (`PVEAuditor` on `/`). See [Homepage](apps.md#homepage-lxc-107). |
-| Ubuntu cloud image | `infra/variables.tf` (`ubuntu_image_url`) | Ubuntu 24.04 cloud image URL | Used to build servarr. |
 | Media LXC template | `infra/variables.tf` (`debian_template_url`, `debian_template_file`) | Debian 12 template, `debian-12-standard_12.12-1` | Used to build the containers. Check the version on `download.proxmox.com` before changing it. |
 | Backup pull script | `scripts/pull-backups.sh` | `pve_address` from the node's tfvars; `REMOTE_DIR` from the Tofu output `backup_path` | Override with `PVE_HOST`, `REMOTE_DIR`, `DEST`. |
 | Tofu state backup | `scripts/backup-tofu-state.sh` | `~/Backups/homelab-tofu` | Override with `DEST`. Run after every apply. |
 | Password script | `scripts/set-qbittorrent-password.py` | TrueNAS address from `ansible/inventory/truenas.yml` | Override with `TRUENAS=user@address`. |
-| iGPU | VM 104 (manual) | `0000:00:02` | Add as `root@pam`; the API token can't set it. |
 | Jellyfin public URL | `media/jellyfin/.env` | blank by default; the live `.env` has its address | Set it to the address clients use. Leave it blank on a new node if you don't need it. |
 | Docker network | `ARR_SUBNET_PREFIX` in `media/arr/.env.sops` | default `172.69.0` (`172.69.0.0/24`) | Only change if it clashes with your network. The first three octets are the prefix; the container IPs keep their last octet. |
 | VPN | `media/arr/.env.sops` | empty (VPN off) | Fill in WireGuard values and set `-e vpn_enabled=true`. |
@@ -54,17 +52,17 @@ export NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST=true
 | 5 | `05_tofu_init.sh` | Workstation | `tofu init` |
 | 6 | `06_tofu_workspace.sh` | Workstation | Select or create the node's Tofu workspace |
 | 7 | `07_tofu_plan.sh` | Workstation | Show the plan. Check it before the next step |
-| 8 | `08_tofu_apply.sh` | Workstation | Create containers, servarr, Home Assistant, storages, backup job. Downloads the cloud image and template |
+| 8 | `08_tofu_apply.sh` | Workstation | Create containers, Home Assistant, storages, backup job. Downloads the cloud image and template |
 | 9 | `09_backup_tofu_state.sh` | Workstation | Copy the Tofu state outside the repo |
 | 10 | `10_manual_proxmox_ui.sh` | Proxmox UI | Pause for the manual steps: iGPU and USB passthrough, and any restore from backup |
 | 11 | `11_homeassistant_onboard.sh` | Workstation (Ansible) | Home Assistant onboarding on the new VM |
 | 12 | (removed) | | The media LXC (100) is gone, so there's no media bootstrap step |
 | 13 | `13_bootstrap_network.sh` | Workstation (Ansible) | Bootstrap the network container |
 | 14 | `14_bootstrap_gitea.sh` | Workstation (Ansible) | Bootstrap the gitea container |
-| 15 | `15_deploy_site.sh` | Workstation (Ansible) | Deploy Pulse on servarr (`site.yml`, asks for sudo) |
+| 15 | `15_deploy_site.sh` | Workstation (Ansible) | Deploy Pulse on the pulse LXC (`site.yml`, asks for sudo) |
 | 16 | `16_set_qbittorrent_password.sh` | Workstation | Set the qBittorrent password on TrueNAS (uses `ansible/inventory/truenas.yml`) |
 | 17 | `17_wire_arr_apps.sh` | Workstation (Ansible) | Wire the arr apps through their APIs on TrueNAS |
-| 18 | `18_bootstrap_homepage.sh` | Workstation (Ansible) | Bootstrap the homepage container (admin user) |
+| 18 | `18_bootstrap_homepage.sh` | Workstation (Ansible) | Bootstrap the pulse, homarr and homepage containers (admin user) |
 | 19 | `19_deploy_homepage.sh` | Workstation (Ansible) | Install Homepage and its config. Run last, after the services. Needs both inventories |
 | 20 | `20_truenas_stacks.sh` | Workstation (Ansible) | The TrueNAS stacks (arr, Plex, Jellyfin, Seerr, Maintainerr) and the wiring, one stack per step with a pause to check each. Needs `ansible/inventory/truenas.yml`. See [TrueNAS](truenas.md#fresh-install) |
 
@@ -76,51 +74,3 @@ After step 17, the SSH add-on for Home Assistant is still manual (see [Home Assi
 - The fresh-host path hasn't run end to end on a new node. Expect at least one fix on the first run.
 - The live node's addresses are in `infra/envs/pve.tfvars` and `ansible/inventory/pve.yml` (both gitignored). A new node on the same network needs different addresses, or the live hosts must be off.
 
-## Rebuild test
-
-Run on the test VM (`servarr-rebuild`, VM 204) with the same spec and MAC as servarr. Result of the first run:
-
-- [x] Create the VM from the cloud image (`tofu apply` in a scratch state, VM 204)
-- [x] Bootstrap: packages, Docker, `/docker`, `/data` mount point, `/data` automount, the CIFS mount
-- [x] Stacks start: pulse, arr, plex, jellyfin, samba is on the media LXC (unchanged)
-- [x] Arr `config.xml` seeded: Sonarr, Radarr, Lidarr, and Prowlarr return 200 with the seeded keys
-- [x] Bazarr `config.yaml` seeded: the seeded key returns 200, and no key returns 401
-- [x] qBittorrent password set with `scripts/set-qbittorrent-password.py` (temporary password path)
-- [x] Wiring: root folders, qBittorrent clients, Prowlarr links (`-e wire_apps=true`)
-- [ ] Maintainerr wiring (`-e wire_apps=true`): Plex, Sonarr, Radarr, Seerr, and qBittorrent. Needs Plex claimed and Seerr set up first. Not yet tested on a rebuild
-- [ ] Plex claim and libraries (manual; needs the iGPU passthrough, which was added by hand)
-- [ ] Jellyfin admin and libraries (`media_first_run`, tested on throwaway containers before the live run)
-- [ ] Seerr setup (`media_first_run`; a config folder owned by root had to be fixed)
-
-Full servarr rebuild (Dec 5), from scratch on a new VM (204) with the iGPU added by hand. The live servarr was stopped during the test:
-
-- [x] Tofu creates the VM from the cloud image (`tofu apply` in a scratch state, stopped, then the PCI device added in the UI)
-- [x] `site.yml --limit servarr`: all stacks up, `/dev/dri` present, Jellyfin libraries and Seerr set up by `media_first_run`
-- [x] `wire_apps=true`, after `scripts/set-qbittorrent-password.py`
-
-Versions in this run: Jellyfin 12.4.0 (live host runs 10.10.7). See [Apps](apps.md#tested-versions).
-
-Gotchas from the run:
-
-- Run the qBittorrent password script before the wiring. Without it the wiring fails at the first qBittorrent step (401).
-- Registry rate limits (`lscr.io`) can stop the first image pull on a new VM. Wait a few minutes and rerun. The playbook is idempotent.
-- The password script re-encrypts `ansible/secrets/apps.env.sops`. On a test host, don't commit that change, because the file also holds the live host's password.
-
-Media LXC create test (Dec 5), on a scratch container (150) with its own `/data` volume. The container and its volume were removed afterwards:
-
-- [x] Create from the Debian 12 template, with `/data` allocated by the `vault` storage ID
-- [x] `lxc-bootstrap.yml`: user `emrecan` (UID/GID 1000), sudo, SSH key; a second run changes nothing
-- [x] `samba` role as root: `smbd` and `nmbd` active, `testparm` passes, login works, a wrong password is rejected, write access on `/data`; a second run changes nothing
-- [x] Fix found by the test: the new volume's top level was root-owned, so the share was read-only. The role now sets it to the admin user
-
-Fixes found by the test, all in the repo now:
-
-- `/docker` is created by the bootstrap, owned by the admin user
-- `/data` mount point is created before its fstab entry, and the automount is started explicitly
-- The CIFS `utf8` charset comes from `linux-modules-extra` for the running kernel. It's installed by the bootstrap, but a kernel upgrade needs it reinstalled
-- The bootstrap reconnects after the docker group change, so the session can use Docker
-- Containers that bind `/data` started before the mount was ready and kept a stale view. Restart them after the mount is active
-- Plex and Jellyfin check for `/dev/dri` before starting, so a missing iGPU gives a clear error
-- Seerr's config folder and the other app folders are created with the admin user as owner
-- Lidarr's root folder needs a name and the Standard profile IDs
-- NZBGet was removed from the stack (not used)

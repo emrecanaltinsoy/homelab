@@ -1,0 +1,13 @@
+# Managed by ansible/roles/homarr. The port comes from roles/homarr/vars/main.yml.
+services:
+  homarr:
+    image: ghcr.io/homarr-labs/homarr:latest
+    container_name: homarr
+    restart: unless-stopped
+    ports:
+      - "{{ homarr_port }}:7575"
+    volumes:
+      - ./appdata:/appdata
+    # Encryption key for the stored secrets. Written once by Ansible (mode 0600), never regenerated.
+    env_file:
+      - .env
