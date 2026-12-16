@@ -1,7 +1,7 @@
 ---
 # Homarr in Docker, in the homarr LXC (nesting enabled in Tofu). Standalone install.
-# Creates only what's missing: the secret key is generated once and never replaced, or the
-# stored secrets in appdata would no longer decrypt.
+# The secret key comes from apps.env.sops (HOMARR_SECRET_ENCRYPTION_KEY). Without it, the key is
+# generated once and never replaced, or the stored secrets in appdata would no longer decrypt.
 
 - name: Create the Homarr folders
   ansible.builtin.file:
@@ -12,12 +12,40 @@
     - "{{ homarr_dir }}"
     - "{{ homarr_dir }}/appdata"
 
-- name: Write the secret key (.env, mode 0600, only if missing)
+- name: Read the Homarr secret key from apps.env.sops (if it's there)
+  ansible.builtin.command:
+    cmd: sops --decrypt --input-type dotenv --output-type dotenv {{ playbook_dir }}/secrets/apps.env.sops
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: homarr_apps_env
+  no_log: true
+
+- name: Set the Homarr key fact (empty when sops has no HOMARR_SECRET_ENCRYPTION_KEY)
+  ansible.builtin.set_fact:
+    homarr_key: "{{ (homarr_apps_env.stdout | regex_findall('(?m)^HOMARR_SECRET_ENCRYPTION_KEY=(.*)$')) | default([''], true) | first }}"
+  no_log: true
+
+# With the key in sops, .env always holds it (the same value after a rebuild).
+- name: Write the secret key from apps.env.sops (.env, mode 0600)
+  ansible.builtin.copy:
+    dest: "{{ homarr_dir }}/.env"
+    content: "SECRET_ENCRYPTION_KEY={{ homarr_key }}\n"
+    mode: "0600"
+    force: true
+  when: homarr_key | length > 0
+  no_log: true
+  notify: Restart homarr
+
+# No key in sops yet: generate one once and never overwrite it, or the stored secrets stop decrypting.
+- name: Write a new secret key (.env, mode 0600, only if missing and not in sops)
   ansible.builtin.copy:
     dest: "{{ homarr_dir }}/.env"
     content: "SECRET_ENCRYPTION_KEY={{ lookup('ansible.builtin.password', '/dev/null', chars=['0123456789abcdef'], length=64) }}\n"
     mode: "0600"
     force: false
+  when: homarr_key | length == 0
   no_log: true
 
 - name: Write the compose file (pinned image)
