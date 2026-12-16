@@ -5,8 +5,7 @@ Back to [README](../README.md). Previous: [Deploy](deploy.md). Next: [Backup and
 `infra/` manages Proxmox guests with OpenTofu and the `bpg/proxmox` provider. It manages:
 
 - `pulse` (LXC 106), monitoring. Its address is `pulse_ip` in the node's tfvars.
-- `homarr` (LXC 108), a test dashboard next to Homepage.
-- `homepage` (LXC 107), the dashboard. Created from the template when missing (see [Apps](apps.md#homepage-lxc-107)).
+- `homarr` (LXC 108), the dashboard. Created from the template when missing (see [Apps](apps.md#homarr-lxc-108)).
 - `network` (LXC 101), `gitea` (LXC 103), and `homeassistant` (VM 105), imported as-is. The USB passthrough on VM 105 isn't managed (see `infra/homeassistant.tf` and [Apps](apps.md#manual-steps)). The Tailscale tun lines in `/etc/pve/lxc/101.conf` aren't managed by Tofu either (see [Apps](apps.md#tailscale-subnet-router)).
 - The `vault-backups` and `local` storage definitions.
 - The nightly backup job (see [Backup and recovery](backup-recovery.md)).
@@ -69,7 +68,7 @@ Guard rails: the containers have `prevent_destroy = true` (in `infra/modules/lxc
 
 ## LXC module
 
-`infra/modules/lxc` defines one container. Each LXC has its own file in `infra/` (`network.tf`, `gitea.tf`, `homepage.tf`) with a module call, its own ID, mount points, and network settings. Sizes come from `lxc_sizes` and `vm_sizes` in `infra/variables.tf`, and the MAC is assigned by PVE. Home Assistant (`homeassistant.tf`) is a plain VM resource, since the module is for containers. The module sets the shared guards (`prevent_destroy`, and the attributes that only matter on creation are ignored after import). Network (101), gitea (103), homepage (107), pulse (106) and homarr (108) use it.
+`infra/modules/lxc` defines one container. Each LXC has its own file in `infra/` (`network.tf`, `gitea.tf`, `pulse.tf`) with a module call, its own ID, mount points, and network settings. Sizes come from `lxc_sizes` and `vm_sizes` in `infra/variables.tf`, and the MAC is assigned by PVE. Home Assistant (`homeassistant.tf`) is a plain VM resource, since the module is for containers. The module sets the shared guards (`prevent_destroy`, and the attributes that only matter on creation are ignored after import). Network (101), gitea (103), pulse (106) and homarr (108) use it.
 
 Each module call holds the full creation settings: template, sizes, mounts, and network. Tofu creates a container only when it's missing from state, so an existing one is skipped. A container that's missing from both the host and state is created from the template, without a restore. For gitea's data, `gitea_data_volume` defaults to the existing volume. On a fresh host, set it to `vault` to allocate a new 50G volume.
 

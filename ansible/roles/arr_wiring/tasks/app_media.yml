@@ -15,16 +15,14 @@
     headers: { X-Api-Key: "{{ arr_api_keys[app.name] }}" }
   register: profiles
   loop: [qualityprofile, metadataprofile]
-  when: app.name == 'lidarr'
-  no_log: true
+  when: app.name in ['lidarr', 'bookshelf']
 
-- name: "{{ app.name }}: pick the Standard profile IDs"
+- name: "{{ app.name }}: pick the Standard profile IDs (first profile if there's no Standard one)"
   ansible.builtin.set_fact:
-    lidarr_profile_ids:
-      defaultQualityProfileId: "{{ (profiles.results[0].json | selectattr('name', 'equalto', 'Standard') | first).id }}"
-      defaultMetadataProfileId: "{{ (profiles.results[1].json | selectattr('name', 'equalto', 'Standard') | first).id }}"
-  when: app.name == 'lidarr' and app.root not in (roots.json | map(attribute='path') | list)
-  no_log: true
+    root_profile_ids:
+      defaultQualityProfileId: "{{ (((profiles.results[0].json | selectattr('name', 'equalto', 'Standard') | list) + profiles.results[0].json) | first).id }}"
+      defaultMetadataProfileId: "{{ (((profiles.results[1].json | selectattr('name', 'equalto', 'Standard') | list) + profiles.results[1].json) | first).id }}"
+  when: app.name in ['lidarr', 'bookshelf'] and app.root not in (roots.json | map(attribute='path') | list)
 
 - name: "{{ app.name }}: add root folder {{ app.root }}"
   ansible.builtin.uri:
@@ -35,7 +33,7 @@
     body: >-
       {{ {'path': app.root}
          | combine({'name': app.name | lower}, recursive=true)
-         | combine(lidarr_profile_ids if app.name == 'lidarr' else {}) }}
+         | combine(root_profile_ids if app.name in ['lidarr', 'bookshelf'] else {}) }}
     status_code: [200, 201]
   when: app.root not in (roots.json | map(attribute='path') | list)
   no_log: true

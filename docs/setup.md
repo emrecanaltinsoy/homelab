@@ -39,7 +39,7 @@ On the control machine:
 - The `community.docker` and `ansible.posix` collections: `ansible-galaxy collection install community.docker ansible.posix`
 - Your age private key at `~/.config/sops/age/keys.txt`. Keep a backup in a password manager.
 
-On the pulse, homarr, network, gitea and homepage LXCs:
+On the pulse, homarr, network and gitea LXCs:
 
 - SSH key login for the admin user (`emrecan`), set up by `ansible/lxc-bootstrap.yml`
 - Docker and Docker Compose (the `docker` role installs them if missing)

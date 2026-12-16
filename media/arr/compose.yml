@@ -246,3 +246,24 @@ services:
       servarrnetwork:
         ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.9
     restart: unless-stopped
+
+  # Bookshelf #
+  # Bookshelf is a revival of Readarr: books and audiobooks, managed like Sonarr and Radarr.
+  # The hardcover tag uses Hardcover for metadata (no login). Config in ./bookshelf (/config).
+  # Audiobookshelf (the player) is in its own stack, see media/audiobookshelf.
+  bookshelf:
+    image: ghcr.io/pennydreadful/bookshelf:hardcover
+    container_name: bookshelf
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+    volumes:
+      - ./bookshelf:/config
+      - ${DATA_DIR:-/data}:/data
+    ports:
+      - 8787:8787
+    networks:
+      servarrnetwork:
+        ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.13
+    restart: unless-stopped

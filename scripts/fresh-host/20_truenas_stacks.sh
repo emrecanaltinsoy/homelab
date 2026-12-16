@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 20 (Ansible, TrueNAS): the arr, Plex, Jellyfin, Seerr and Maintainerr stacks on a fresh
+# Step 20 (Ansible, TrueNAS): the arr (with Bookshelf), Plex, Jellyfin, Audiobookshelf, Seerr and Maintainerr stacks on a fresh
 # TrueNAS. Runs the sequence in docs/truenas.md (Fresh install), one stack at a time, and pauses
 # after each one so you can check it. Asks for the sudo password (-K) on each run.
 #
@@ -17,31 +17,35 @@ VPN_ARGS=()
 echo "1/8 Prepare the stacks and seed missing arr configs"
 "${ANS[@]}"
 
-echo "2/8 Start the arr stack"
+echo "2/9 Start the arr stack (includes Bookshelf)"
 "${ANS[@]}" -e truenas_start=arr "${VPN_ARGS[@]}"
-pause "Check qBittorrent, Sonarr and Radarr on TrueNAS."
+pause "Check qBittorrent, Sonarr, Radarr and Bookshelf (port 8787) on TrueNAS. Bookshelf must be up before the wiring."
 
-echo "3/8 Start Plex"
+echo "3/9 Start Plex"
 "${ANS[@]}" -e truenas_start=plex
 pause "Sign in to Plex in the browser (port 32400), then continue."
 
-echo "4/8 Start Jellyfin"
+echo "4/9 Start Jellyfin"
 "${ANS[@]}" -e truenas_start=jellyfin
 pause "Check Jellyfin on port 8096."
 
-echo "5/8 Jellyfin wizard, libraries and Seerr setup (fresh installs only)"
+echo "5/9 Start Audiobookshelf"
+"${ANS[@]}" -e truenas_start=audiobookshelf
+pause "Check Audiobookshelf on port 13378. Create the audiobook library at /audiobooks."
+
+echo "6/9 Jellyfin wizard, libraries and Seerr setup (fresh installs only)"
 "${ANS[@]}" -e first_run=true
 pause "Check Seerr on port 5055."
 
-echo "6/8 Start Maintainerr"
+echo "7/9 Start Maintainerr"
 "${ANS[@]}" -e truenas_start=maintainerr
 pause "Check Maintainerr on port 6246. Its rules must still be 'Do nothing' until checked."
 
-echo "7/8 Start Tailscale"
+echo "8/9 Start Tailscale"
 "${ANS[@]}" -e truenas_start=tailscale
 pause "Sign in: run 'docker logs tailscale' on TrueNAS, open the login URL, and approve the node."
 
-echo "8/8 Wire the apps (root folders, download clients, Maintainerr to Plex)"
+echo "9/9 Wire the apps (root folders, download clients, Maintainerr to Plex)"
 pause "On a fresh install, set the qBittorrent password first (scripts/set-qbittorrent-password.py)."
 "${ANS[@]}" -e wire_apps=true "${VPN_ARGS[@]}"
-echo "Done. Check the apps, then run scripts/fresh-host/19_deploy_homepage.sh if you use Homepage."
+echo "Done. Check the apps. Homarr is deployed separately: ansible-playbook -i ansible/inventory/$NODE.yml ansible/homarr.yml -K"

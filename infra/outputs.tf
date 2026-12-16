@@ -21,12 +21,6 @@ output "guests" {
       ip   = var.gitea_ip
       mac  = module.gitea.mac_address
     }
-    homepage = {
-      kind = "lxc"
-      id   = var.homepage_ct_id
-      ip   = var.homepage_ip
-      mac  = module.homepage.mac_address
-    }
     pulse = {
       kind = "lxc"
       id   = var.pulse_ct_id

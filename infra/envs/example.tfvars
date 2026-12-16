@@ -11,7 +11,6 @@ pulse_ip         = "192.168.1.x"
 homarr_ip        = "192.168.1.x"
 network_ip       = "192.168.1.x"
 gitea_ip         = "192.168.1.x"
-homepage_ip      = "192.168.1.x"
 homeassistant_ip = "192.168.1.x"
 
 # Host path of the backup storage (a ZFS dataset). Step 1 creates the dataset from it.

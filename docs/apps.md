@@ -28,9 +28,9 @@ ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e wire
 
 It adds:
 
-- **Root folders:** `/data/shows` (Sonarr), `/data/movies` (Radarr), `/data/music` (Lidarr).
-- **Download clients:** qBittorrent in Sonarr, Radarr, Lidarr, and Prowlarr. NZBGet has been removed (qBittorrent is the only download client).
-- **Prowlarr links:** Sonarr, Radarr, and Lidarr as applications, with full sync.
+- **Root folders:** `/data/shows` (Sonarr), `/data/movies` (Radarr), `/data/music` (Lidarr), `/data/audiobooks` (Bookshelf).
+- **Download clients:** qBittorrent in Sonarr, Radarr, Lidarr, Bookshelf, and Prowlarr. NZBGet has been removed (qBittorrent is the only download client).
+- **Prowlarr links:** Sonarr, Radarr, Lidarr, and Bookshelf as applications, with full sync.
 - **Maintainerr:** Plex as the media server, and Sonarr and Radarr as its arr connections (see [Maintainerr](#maintainerr)).
 
 Each step checks first and only adds what's missing. API keys are read from each app's `config.xml` on the host, so the wiring works on live and rebuilt installs.
@@ -52,6 +52,23 @@ Rules and collections stay in the Maintainerr UI. Start a new rule with the acti
 
 The image is `latest`. Check the Maintainerr release notes after a pull, as with the other stacks.
 
+## Bookshelf (arr stack)
+
+Books and audiobooks, managed like Sonarr and Radarr. Bookshelf is a revival of Readarr, which was retired in June 2025. It runs in the arr stack (`media/arr/compose.yml`, port 8787, `.13` on `servarrnetwork`) with the `hardcover` tag, which uses Hardcover for metadata and needs no login.
+
+- **Config:** `/mnt/apps/homelab/media/arr/bookshelf/config.xml`. The wiring reads the API key from it. The file appears on the first start, so start the arr stack before `wire_apps`.
+- **Library:** `/data/audiobooks` on the media dataset (`/mnt/media/data/audiobooks`). Audiobookshelf reads from the same folder.
+- **Wiring:** the root folder, the qBittorrent client (category `bookshelf`), and the Prowlarr application (`Bookshelf`, Readarr type) are set by `-e wire_apps=true`. Bookshelf is a Readarr fork, so the Readarr API is used. This path hasn't been run against Bookshelf yet, so check the three items after the first wiring run.
+- **Tag:** `hardcover`. The `softcover` tag uses Goodreads instead, which is backward-compatible with a Readarr database. We start fresh, so Hardcover is the better metadata.
+
+## Audiobookshelf
+
+The audiobook player and library server (`ghcr.io/advplyr/audiobookshelf`). It's its own stack, `/mnt/apps/homelab/audiobookshelf`, started with `-e truenas_start=audiobookshelf`. The web UI is on port 13378.
+
+- **Library:** add an Audiobooks library that points at `/audiobooks` in the container (`/mnt/media/data/audiobooks` on TrueNAS, where Bookshelf puts the files). Do this in the setup wizard or under Settings → Libraries.
+- **Accounts:** Audiobookshelf has its own logins, created in the setup wizard. They are not in sops.
+- **Config:** `/mnt/apps/homelab/audiobookshelf/config` and `metadata`. These aren't in the Proxmox backups. TrueNAS snapshots cover them once they're set up (see [TrueNAS](truenas.md#backups)).
+
 ## Changing the qBittorrent password
 
 ```bash
@@ -70,7 +87,7 @@ It stops before changing anything if the login fails. Run it on a rebuild before
 
 ## Rebuild order
 
-1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K` (Pulse), then `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e truenas_start=arr` (and `plex`, `jellyfin`, `maintainerr`).
+1. Bootstrap and deploy the stacks: `ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml -K` (Pulse), then `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e truenas_start=arr` (and `plex`, `jellyfin`, `audiobookshelf`, `maintainerr`).
 2. Set the qBittorrent password with `scripts/set-qbittorrent-password.py`.
 3. Wire the apps: `ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e wire_apps=true`.
 4. Add `-e vpn_enabled=true` to steps 1 and 3 if the stack runs with Gluetun. Steps 1 and 3 use the TrueNAS playbook for the arr stack.
@@ -148,26 +165,6 @@ NPM uses one Cloudflare API token to prove domain ownership for the wildcard cer
 
 Never paste the token into chats or logs. NPM's debug log can print the credentials it reads, so keep the logs private.
 
-## Homepage (LXC 107)
-
-Dashboard for the homelab: every machine (with its VM or container ID and address) and every web UI. It runs the official Homepage Docker image in an unprivileged Debian 12 LXC. Tofu creates the container (`infra/homepage.tf`, `nesting` on for Docker; PVE assigns the MAC, see the `guests` output), and `ansible/homepage.yml` installs Docker and starts the stack from `/opt/homepage/compose.yml`.
-
-- **Address:** `<homepage-ip>`, whatever DHCP gave the container. Reserve it on the router for the MAC in the `guests` output so it stays the same. It comes from `homepage_ip` in `infra/envs/<node>.tfvars`; after changing it, run `tofu apply` and then `scripts/gen-inventory.py`.
-- **Version:** Homepage runs `ghcr.io/gethomepage/homepage:latest`, like the other stacks. `ansible/update.yml` pulls new versions (see [Deploy](deploy.md#updating)).
-- **Host names:** Homepage rejects any Host header it doesn't know, so it answers "Host validation failed" through the proxy. Add the name you open it at to `homepage_extra_allowed_hosts` in `ansible/roles/homepage/vars/main.yml` (currently `homepage.emrecanaltinsoy.com`), then run `ansible/homepage.yml`.
-- **Config:** `services.yaml`, `settings.yaml`, and `widgets.yaml` under `/opt/homepage/config`, written by Ansible on every run. Edit the lists in `roles/homepage/vars/main.yml`, not the files on the host.
-- **Machines:** the list is in `homepage_machines` (Proxmox node, pulse 106, TrueNAS, network 101, gitea 103, homeassistant 105, homepage 107). Addresses come from `ansible/inventory/pve.yml` and `ansible/inventory/truenas.yml`. Each machine shows a ping status. The Proxmox node also shows the cluster widget (VM and container counts, node CPU and memory).
-- **Services:** web UIs on TrueNAS (media and arr apps), pulse (Pulse), network, gitea, and Home Assistant. Each entry's status badge comes from `siteMonitor`, which must be a full URL. Plex is checked at `/identity` and the arr apps at `/ping`, because their front pages need a login and would show as errors. Tautulli is left out because it stays off (see [Deploy](deploy.md#tautulli)).
-- **Troubleshooting:** a red ERROR badge means the check failed, not necessarily that the service is down. Test the check from the Homepage container with `docker exec homepage node -e` and `fetch('http://localhost:3000/api/siteMonitor?groupName=<group>&serviceName=<name>')`. Set `LOG_LEVEL: debug` in the compose file to see the reason in the logs.
-- **Access:** `http://<homepage-ip>:3000`. The allowed hosts are set in the compose file, so the address you use must be in that list.
-- **Docker socket:** not mounted. The dashboard doesn't use Docker widgets. Adding the socket would give the container root-level access to the host.
-- **Widgets:** live stats from the apps, set in `homepage_services` (`widget:` entries in `roles/homepage/vars/main.yml`):
-  - qBittorrent, Prowlarr, Sonarr, Radarr, Lidarr, Bazarr. The arr and Bazarr keys are read from the live app configs on TrueNAS at deploy time, so they always match the apps. Nothing is stored in git.
-  - Proxmox node (cluster widget). It uses the read-only token `homepage@pve!dashboard` (`PVEAuditor` role on `/`). Its ID and secret are in `ansible/secrets/apps.env.sops` as `HOMEPAGE_PVE_TOKEN_ID` and `HOMEPAGE_PVE_TOKEN_SECRET`. To rotate it: create a new token with `pveum user token add homepage@pve <name> --privsep 1`, grant `PVEAuditor` to it, put the new secret in sops, and re-run the playbook.
-  - The secrets go to `/opt/homepage/.env` (mode 0600), which the compose file loads. Homepage reads them through `{{HOMEPAGE_VAR_*}}` placeholders in the config.
-  - Not yet: Jellyfin and Seerr. Add a key to `apps.env.sops` (`JELLYFIN_API_KEY` from Dashboard, API Keys; `SEERR_API_KEY` from Settings, General), then a `widget:` entry with `type: jellyfin` or `seerr` and the matching `HOMEPAGE_VAR_*` line in `templates/env.j2`.
-- **Backups:** not in the nightly job. The config is in git, and the container can be rebuilt with the scripts.
-
 ## Pulse (LXC 106)
 
 Monitoring for the Proxmox node. It runs `rcourtman/pulse` in Docker, in an unprivileged Debian 12 LXC (`infra/pulse.tf`, `nesting` on for Docker). Its address is `pulse_ip` in `infra/envs/<node>.tfvars`. The NPM entry for `pulse.emrecanaltinsoy.com` and the Homepage link point at it.
@@ -178,11 +175,12 @@ Monitoring for the Proxmox node. It runs `rcourtman/pulse` in Docker, in an unpr
 
 ## Homarr (LXC 108)
 
-A test dashboard, to compare with Homepage before deciding whether Homepage goes. Unprivileged Debian 12 LXC (`infra/homarr.tf`), stack in `/opt/homarr`, port 7575 (`ansible/roles/homarr`).
+The dashboard for the homelab. Unprivileged Debian 12 LXC (`infra/homarr.tf`), stack in `/opt/homarr`, port 7575 (`ansible/roles/homarr`).
 
 - **Setup:** `ansible-playbook -i ansible/inventory/pve.yml ansible/homarr.yml -K`. Standalone, not in `site.yml`.
 - **Secret key:** `/opt/homarr/.env` holds `SECRET_ENCRYPTION_KEY`. It's generated once and never replaced, or the stored secrets stop decrypting. The config lives in `/opt/homarr/appdata`.
 - **Version:** `ghcr.io/homarr-labs/homarr:latest`. Check the image name on the Homarr docs if the pull fails.
+- **Services and widgets:** set up in the Homarr UI. Homepage's service list was generated by Ansible and is gone with the Homepage role (its last version is in git history, `ansible/roles/homepage/vars/main.yml`).
 
 ## Tested versions
 

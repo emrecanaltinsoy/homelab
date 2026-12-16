@@ -22,6 +22,7 @@
   loop:
     - media/arr
     - media/arr/bazarr
+    - media/arr/bookshelf
     - media/arr/gluetun
     - media/arr/jellyseerr
     - media/arr/lidarr
@@ -32,7 +33,18 @@
     - media/arr/sonarr
     - plex
     - jellyfin
+    - audiobookshelf
+    - audiobookshelf/config
+    - audiobookshelf/metadata
     - tailscale
+
+- name: Ensure the audiobooks folder exists on the media dataset (Bookshelf's root folder)
+  ansible.builtin.file:
+    path: "{{ truenas_data_dir }}/audiobooks"
+    state: directory
+    owner: "{{ truenas_puid }}"
+    group: "{{ truenas_pgid }}"
+    mode: "0775"
 
 - name: Sync compose files from repo
   ansible.builtin.copy:
@@ -47,6 +59,7 @@
     - { src: media/arr/compose.gluetun.yml, dest: media/arr/compose.gluetun.yml }
     - { src: media/plex/compose.yml, dest: plex/compose.yml }
     - { src: media/jellyfin/compose.yml, dest: jellyfin/compose.yml }
+    - { src: media/audiobookshelf/compose.yml, dest: audiobookshelf/compose.yml }
     - { src: tailscale/compose.yml, dest: tailscale/compose.yml }
   when: item.dest != 'media/arr/compose.gluetun.yml' or vpn_enabled | bool
 
@@ -78,7 +91,7 @@
   ansible.builtin.debug:
     msg: >-
       Stacks under {{ truenas_apps_dir }}. Started: {{ truenas_start | default('none', true) }}.
-      Start one stack per run with -e truenas_start=arr|plex|jellyfin|maintainerr|tailscale.
+      Start one stack per run with -e truenas_start=arr|plex|jellyfin|audiobookshelf|maintainerr|tailscale.
 
 - name: Start the arr stack on TrueNAS (truenas_start=arr)
   environment:
@@ -105,6 +118,14 @@
     project_src: "{{ truenas_apps_dir }}/jellyfin"
     state: present
   when: truenas_start == 'jellyfin'
+
+- name: Start Audiobookshelf on TrueNAS (truenas_start=audiobookshelf)
+  environment:
+    TZ: "{{ timezone }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ truenas_apps_dir }}/audiobookshelf"
+    state: present
+  when: truenas_start == 'audiobookshelf'
 
 - name: Start Tailscale on TrueNAS (truenas_start=tailscale). Sign in by hand afterwards
   environment:

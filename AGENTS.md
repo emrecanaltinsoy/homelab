@@ -16,11 +16,10 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-
 |------|--------------|---------|
 | pve (Proxmox 8.4) | hypervisor, ZFS `vault` pool, backups | <pve-ip> |
 | pulse (LXC 106) | Pulse only | <pulse-ip> |
-| homarr (LXC 108) | Homarr, a test dashboard next to Homepage | <homarr-ip> |
+| homarr (LXC 108) | Homarr dashboard | <homarr-ip> |
 | TrueNAS 25.10.8 (own hardware, not a VM) | arr stack, Plex, Jellyfin, Seerr, Maintainerr, Tailscale, with `/data` on the `media/data` dataset | <truenas-ip> |
 | network (LXC 101) | Nginx Proxy Manager, Tailscale (subnet router) | <network-ip> |
 | gitea (LXC 103) | Gitea, native install | <gitea-ip> |
-| homepage (LXC 107) | Homepage dashboard | <homepage-ip> |
 | homeassistant (VM 105) | Home Assistant OS | <homeassistant-ip> |
 
 - The media LXC (100) and its `/data` share were removed. The media is on TrueNAS.
@@ -66,7 +65,7 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-
 - `ansible/roles/truenas_stacks/` prepares the TrueNAS stacks (folders, compose, `.env`). Its vars hold the paths and IDs. Stacks start one at a time with `-e truenas_start=<stack>`.
 - `ansible/truenas.yml`: arr seeding, preparation, first run (`-e first_run=true`), wiring (`-e wire_apps=true`).
 - `ansible/site.yml`: Pulse on pulse, NPM on network, Gitea on gitea. `ansible/homarr.yml`: Homarr (standalone).
-- `ansible/update.yml`: apt on all Linux hosts, Docker stacks on pulse, homarr, TrueNAS, network and homepage.
+- `ansible/update.yml`: apt on all Linux hosts, Docker stacks on pulse, homarr, TrueNAS and network.
 - `scripts/fresh-host/`: numbered steps for a fresh Proxmox node, plus step 20 for the TrueNAS stacks.
 - `docs/truenas.md`: the TrueNAS setup, stack notes and the fresh-install sequence.
 - `docs/` otherwise covers Proxmox, Tofu, backups, apps and the new-host steps.

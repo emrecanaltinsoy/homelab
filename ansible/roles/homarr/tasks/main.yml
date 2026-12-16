@@ -1,5 +1,5 @@
 ---
-# Homarr in Docker, in the homarr LXC (nesting enabled in Tofu). Test install, run next to Homepage.
+# Homarr in Docker, in the homarr LXC (nesting enabled in Tofu). Standalone install.
 # Creates only what's missing: the secret key is generated once and never replaced, or the
 # stored secrets in appdata would no longer decrypt.
 

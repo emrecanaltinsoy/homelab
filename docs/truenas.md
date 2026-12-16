@@ -8,7 +8,7 @@ TrueNAS (25.10, `<truenas-ip>`) runs the arr stack, Plex, Jellyfin, Seerr, Maint
 
 | Dataset | Path | Used for |
 |---------|------|----------|
-| `media/data` | `/mnt/media/data` | Media (`downloads`, `movies`, `music`, `shows`). `/data` inside every stack. NFS export |
+| `media/data` | `/mnt/media/data` | Media (`downloads`, `movies`, `music`, `shows`, `audiobooks`). `/data` inside every stack. NFS export |
 | `apps` | `/mnt/apps/homelab` | Stack folders (`compose.yml`, `.env`, app configs) |
 | `apps` | `/mnt/apps/home/emrecan` | Home directory of the Ansible user |
 
@@ -57,7 +57,9 @@ The compose files use `${DATA_DIR:-/data}:/data`. TrueNAS sets `DATA_DIR=/mnt/me
 - **Plex and Jellyfin:** use the iGPU. `/dev/dri` is mapped in their compose files, with `group_add` for the `video` (44) and `render` (107) groups. Check the group IDs with `ls -ln /dev/dri` on TrueNAS, since they can differ on other hardware.
 - **Maintainerr:** runs its deletion rules on a schedule, so start it after Plex.
 - **Jellyfin public URL:** `JELLYFIN_PublishedServerUrl` in `media/jellyfin/.env.sops` is set to `https://jellyfin.emrecanaltinsoy.com`. The Jellyfin UI's Published Server URI field is the one that applies (Dashboard → Networking). Local clients keep using the IP.
-- **Homepage and NPM:** Homepage reads the arr keys from TrueNAS (see [Apps](apps.md#homepage-lxc-107)). NPM's proxy hosts point at TrueNAS for the media apps.
+- **Bookshelf:** uses the `hardcover` tag. Its config is `/mnt/apps/homelab/media/arr/bookshelf/config.xml`. It starts with the arr stack and must be up before the wiring. See [Apps](apps.md#bookshelf-arr-stack).
+- **Audiobookshelf:** its own stack in `/mnt/apps/homelab/audiobookshelf`, port 13378. The library folder is `/mnt/media/data/audiobooks`. See [Apps](apps.md#audiobookshelf).
+- **NPM:** its proxy hosts point at TrueNAS for the media apps.
 
 ## Fresh install
 
@@ -69,6 +71,7 @@ $ANS                                  # folders, compose, .env, arr API keys for
 $ANS -e truenas_start=arr             # start the arr stack (add -e vpn_enabled=true with Gluetun)
 $ANS -e truenas_start=plex            # then sign in to Plex in the browser
 $ANS -e truenas_start=jellyfin
+$ANS -e truenas_start=audiobookshelf  # then create the Audiobooks library at /audiobooks
 $ANS -e first_run=true                # Jellyfin wizard, libraries, Seerr setup
 $ANS -e truenas_start=maintainerr
 $ANS -e truenas_start=tailscale       # then sign in by hand, see Tailscale below

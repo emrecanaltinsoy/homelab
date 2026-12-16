@@ -72,12 +72,6 @@ variable "homeassistant_vm_id" {
   default     = 105
 }
 
-variable "homepage_ct_id" {
-  description = "Container ID of the Homepage LXC."
-  type        = number
-  default     = 107
-}
-
 variable "pulse_ct_id" {
   description = "Container ID of the Pulse LXC."
   type        = number
@@ -91,7 +85,7 @@ variable "homarr_ct_id" {
 }
 
 variable "lxc_sizes" {
-  description = "CPU, RAM, swap, and root disk (GB) for each container. Keys: network, gitea, homepage, pulse, homarr."
+  description = "CPU, RAM, swap, and root disk (GB) for each container. Keys: network, gitea, pulse, homarr."
   type = map(object({
     cores     = number
     memory    = number
@@ -101,7 +95,6 @@ variable "lxc_sizes" {
   default = {
     network  = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
     gitea    = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
-    homepage = { cores = 2, memory = 2048, swap = 512, disk_size = 8 }
     pulse    = { cores = 1, memory = 1024, swap = 512, disk_size = 16 }
     homarr   = { cores = 1, memory = 1024, swap = 512, disk_size = 8 }
   }
@@ -189,7 +182,7 @@ variable "pve_address" {
 }
 
 variable "pulse_ip" {
-  description = "LAN address of the Pulse LXC, for the Ansible inventory. Containers get DHCP. Reserve it on the router for the MAC from the guests output (NPM and Homepage point at it)."
+  description = "LAN address of the Pulse LXC, for the Ansible inventory. Containers get DHCP. Reserve it on the router for the MAC from the guests output (NPM points at it)."
   type        = string
 }
 
@@ -205,11 +198,6 @@ variable "network_ip" {
 
 variable "gitea_ip" {
   description = "LAN address of the Gitea LXC. Reserve it on the router for the MAC from the guests output."
-  type        = string
-}
-
-variable "homepage_ip" {
-  description = "LAN address of the Homepage LXC. Reserve it on the router for the MAC from the guests output."
   type        = string
 }
 

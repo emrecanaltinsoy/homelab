@@ -1,0 +1,16 @@
+# Audiobookshelf: the audiobook and podcast player and library server. It reads the audiobooks
+# that Bookshelf (arr stack) downloads into /data/audiobooks. Stack folder on TrueNAS:
+# /mnt/apps/homelab/audiobookshelf (config and metadata live there).
+services:
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    container_name: audiobookshelf
+    environment:
+      - TZ=${TZ:-Europe/Madrid}
+    volumes:
+      - ./config:/config
+      - ./metadata:/metadata
+      - ${DATA_DIR:-/mnt/media/data}/audiobooks:/audiobooks # TrueNAS media dataset (no .env in this stack)
+    ports:
+      - 13378:80
+    restart: unless-stopped

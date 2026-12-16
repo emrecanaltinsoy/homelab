@@ -9,7 +9,7 @@
 # Take a snapshot or a vzdump first. See docs/deploy.md (Updating).
 
 - name: Update apt packages on every Linux host
-  hosts: pulse:homarr:network:gitea:homepage
+  hosts: pulse:homarr:network:gitea
   become: true
   tasks:
     - name: Upgrade packages
@@ -127,38 +127,6 @@
     - name: Pull and recreate the NPM stack
       community.docker.docker_compose_v2:
         project_src: "{{ network_dir }}"
-        pull: always
-        state: present
-
-    - name: Remove dangling images left by the update
-      ansible.builtin.command: docker image prune -f
-      changed_when: false
-
-- name: Update Docker images on the homepage LXC (107)
-  hosts: homepage
-  become: true
-  vars_files:
-    - roles/homepage/vars/main.yml
-  tasks:
-    - name: Pull and recreate the Homepage stack
-      community.docker.docker_compose_v2:
-        project_src: "{{ homepage_dir }}"
-        pull: always
-        state: present
-
-    - name: Remove dangling images left by the update
-      ansible.builtin.command: docker image prune -f
-      changed_when: false
-
-- name: Update Docker images on the homarr LXC (108)
-  hosts: homarr
-  become: true
-  vars_files:
-    - roles/homarr/vars/main.yml
-  tasks:
-    - name: Pull and recreate the Homarr stack
-      community.docker.docker_compose_v2:
-        project_src: "{{ homarr_dir }}"
         pull: always
         state: present
 

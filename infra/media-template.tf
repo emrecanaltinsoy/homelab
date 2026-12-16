@@ -1,4 +1,4 @@
-# Debian 12 LXC template, used by the network, gitea and homepage containers when they are
+# Debian 12 LXC template, used by the network, gitea, pulse and homarr containers when they are
 # created from scratch. Only downloaded when it's missing.
 
 resource "proxmox_download_file" "debian_lxc_template" {

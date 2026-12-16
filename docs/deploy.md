@@ -4,7 +4,7 @@ Back to [README](../README.md). Previous: [Setup](setup.md). Next: [Proxmox (Ope
 
 ## Running the playbook
 
-Inventory is in `ansible/inventory/pve.yml`: the Proxmox guests (pulse, homarr, network, gitea, homepage, homeassistant). The TrueNAS stacks use their own inventory, `ansible/inventory/truenas.yml`. Roles that need sudo must be run with `-K`. To run one host only, use `--limit pulse`:
+Inventory is in `ansible/inventory/pve.yml`: the Proxmox guests (pulse, homarr, network, gitea, homeassistant). The TrueNAS stacks use their own inventory, `ansible/inventory/truenas.yml`. Roles that need sudo must be run with `-K`. To run one host only, use `--limit pulse`:
 
 ```bash
 ansible-playbook -i ansible/inventory/pve.yml ansible/site.yml --check --diff -K   # preview
@@ -43,17 +43,16 @@ A new container needs a one-time bootstrap (creates the admin user). Run `ansibl
 
 | Role | Stack | Notes |
 |------|-------|-------|
-| `docker` | pulse, homarr, homepage, network LXCs | Docker and Compose from the Debian repository, if missing. Used as a dependency by the roles below |
+| `docker` | pulse, homarr LXCs | Docker and Compose from the Debian repository, if missing. Used as a dependency by the roles below |
 | `pulse` | pulse LXC (106), `pulse/compose.yml` | Data kept in `/docker/homelab/pulse/pulse-data` |
 | `homarr` | homarr LXC (108), compose stack in `/opt/homarr` | Test dashboard. The secret key is written to `.env` once and never replaced. Runs with `ansible/homarr.yml` |
-| `truenas_stacks` | `media/arr`, `media/plex`, `media/jellyfin`, `tailscale` on TrueNAS | Prepares folders, compose files and `.env` under `/mnt/apps/homelab`, with `PUID`/`PGID` 568 and `DATA_DIR`. Doesn't start the stacks. Run with `ansible/truenas.yml`, see [TrueNAS](truenas.md) |
+| `truenas_stacks` | `media/arr` (with Bookshelf), `media/plex`, `media/jellyfin`, `media/audiobookshelf`, `tailscale` on TrueNAS | Prepares folders, compose files and `.env` under `/mnt/apps/homelab`, with `PUID`/`PGID` 568 and `DATA_DIR`. Doesn't start the stacks. Run with `ansible/truenas.yml`, see [TrueNAS](truenas.md) |
 | `arr_keys` | TrueNAS arr config files | Writes each app's `config.xml` (and Bazarr's `config.yaml`) with its API key, only where the file is missing. Runs on every `truenas.yml` run, so it only does something on a fresh install |
 | `media_first_run` | Jellyfin and Seerr APIs on TrueNAS | Fresh installs only (`-e first_run=true`, after both are up): Jellyfin wizard, admin, libraries under `/data`, Seerr's first sign-in. Each step checks first. Logins from `ansible/secrets/apps.env.sops` |
 | `arr_wiring` | arr APIs on TrueNAS | Root folders, download clients, and Prowlarr links. Run from `ansible/truenas.yml` with `-e wire_apps=true`. See [Apps](apps.md) |
 | `maintainerr_wiring` | Maintainerr API on TrueNAS | Plex (TrueNAS address) as the media server, Sonarr and Radarr connections. Run from `ansible/truenas.yml` with `-e wire_apps=true`. See [Apps](apps.md#maintainerr) |
 | `network` | network LXC (101), compose stack in `/docker/network` | Docker if missing, NPM data folders (never overwritten), Tailscale state folder, IP forwarding, the NPM and Tailscale stack, and the Cloudflare credentials. See [Apps](apps.md#network-lxc-101) |
-| `container_bootstrap` | containers (pulse, homarr, network, gitea, homepage) | Creates the admin user. Run once per container with `ansible/lxc-bootstrap.yml --limit <host>`, not part of `site.yml`. See [Proxmox](infra.md#fresh-host) |
-| `homepage` | homepage LXC (107), compose stack in `/opt/homepage` | Docker, and the pinned Homepage image. Machines and services are generated from the inventory and `roles/homepage/vars/main.yml`. Runs with `ansible/homepage.yml` and both inventories (`-i pve.yml -i truenas.yml`), not `site.yml`. See [Apps](apps.md#homepage-lxc-107) |
+| `container_bootstrap` | containers (pulse, homarr, network, gitea) | Creates the admin user. Run once per container with `ansible/lxc-bootstrap.yml --limit <host>`, not part of `site.yml`. See [Proxmox](infra.md#fresh-host) |
 
 Before writing files, each role backs up the existing `compose.yml` and `.env` on the host as `*~` files.
 
@@ -78,7 +77,7 @@ cd /mnt/apps/homelab/plex && sudo docker compose --profile tautulli up -d
 
 ## Updating
 
-`ansible/update.yml` updates apt packages on pulse, homarr, network, gitea and homepage. It pulls and recreates the Docker stacks on pulse (Pulse), homarr, TrueNAS (arr, Plex, Jellyfin), network and homepage. The TrueNAS part needs the TrueNAS inventory too. Run it by hand from the repo root:
+`ansible/update.yml` updates apt packages on pulse, homarr, network and gitea. It pulls and recreates the Docker stacks on pulse (Pulse), homarr, TrueNAS (arr, Plex, Jellyfin, Audiobookshelf) and network. The TrueNAS part needs the TrueNAS inventory too. Run it by hand from the repo root:
 
 ```bash
 ansible-playbook -i ansible/inventory/pve.yml -i ansible/inventory/truenas.yml ansible/update.yml -K --check   # dry run (Docker pulls are skipped)

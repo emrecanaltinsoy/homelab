@@ -1,5 +1,5 @@
 ---
-# Docker Engine and Compose from the Debian repository (for the LXC roles: homepage, pulse, homarr).
+# Docker Engine and Compose from the Debian repository (for the LXC roles: pulse, homarr).
 # Creates only what's missing. Used through meta/main.yml dependencies.
 
 - name: Check whether Docker is installed
