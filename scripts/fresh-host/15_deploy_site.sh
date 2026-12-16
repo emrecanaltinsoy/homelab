@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 15 (Ansible): deploy the services in site.yml (Pulse on the pulse LXC), then NPM on network
+# Step 15 (Ansible): deploy the services in site.yml (Pulse on the pulse LXC, after step 18), then NPM on network
 # and Gitea on gitea. Asks for the sudo password (-K).
 source "$(dirname "$0")/lib.sh"
 cd "$REPO"

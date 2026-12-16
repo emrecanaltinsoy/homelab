@@ -60,11 +60,11 @@ export NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST=true
 | 14 | `14_bootstrap_gitea.sh` | Workstation (Ansible) | Bootstrap the gitea container |
 | 15 | `15_deploy_site.sh` | Workstation (Ansible) | Deploy Pulse on the pulse LXC (`site.yml`, asks for sudo) |
 | 16 | `16_set_qbittorrent_password.sh` | Workstation | Set the qBittorrent password on TrueNAS (uses `ansible/inventory/truenas.yml`) |
-| 17 | `17_wire_arr_apps.sh` | Workstation (Ansible) | Wire the arr apps through their APIs on TrueNAS |
-| 18 | `18_bootstrap_containers.sh` | Workstation (Ansible) | Bootstrap the pulse and homarr containers (admin user) |
-| 20 | `20_truenas_stacks.sh` | Workstation (Ansible) | The TrueNAS stacks (arr with ChaptarrNG, Plex, Jellyfin, Audiobookshelf, Seerr, Maintainerr) and the wiring, one stack per step with a pause to check each. Needs `ansible/inventory/truenas.yml`. See [TrueNAS](truenas.md#fresh-install) |
+| 18 | `18_bootstrap_containers.sh` | Workstation (Ansible) | Bootstrap the pulse and homarr containers (admin user). Run before 15 and 21 |
+| 20 | `20_truenas_stacks.sh` | Workstation (Ansible) | The TrueNAS stacks (arr with ChaptarrNG, Plex, Jellyfin, Audiobookshelf, Seerr, Maintainerr), then the wiring. One stack per step, with a pause to check each. Before the wiring, set up ChaptarrNG and add its root folders by hand. Needs `ansible/inventory/truenas.yml`. See [TrueNAS](truenas.md#fresh-install) |
+| 21 | `21_deploy_homarr.sh` | Workstation (Ansible) | Deploy the Homarr dashboard. Needs the homarr container from step 18 |
 
-Steps 4, 11, 12 to 14 need the generated inventory, `ansible/inventory/<node>.yml`. Create it with `python3 scripts/gen-inventory.py <node>` after step 8 (the first `tofu apply`). The addresses come from `infra/envs/<node>.tfvars`, and they must match the router reservations for the MACs in the `guests` output. The new guests must be running for steps 11 to 14.
+Steps 4, 11, 13 to 15, 18 and 21 need the generated inventory, `ansible/inventory/<node>.yml`. Create it with `python3 scripts/gen-inventory.py <node>` after step 8 (the first `tofu apply`). The addresses come from `infra/envs/<node>.tfvars`, and they must match the router reservations for the MACs in the `guests` output. The new guests must be running for steps 11 to 14.
 
 After step 17, the SSH add-on for Home Assistant is still manual (see [Home Assistant from scratch](infra.md#home-assistant-from-scratch)).
 
