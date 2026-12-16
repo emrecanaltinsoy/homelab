@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 20 (Ansible, TrueNAS): the arr (with ChaptarrNG), Plex, Jellyfin, Audiobookshelf, Seerr and
+# Step 17 (Ansible, TrueNAS): the arr (with ChaptarrNG), Plex, Jellyfin, Audiobookshelf, Seerr and
 # Maintainerr stacks on a fresh TrueNAS. Runs the sequence in docs/truenas.md (Fresh install), one
 # stack at a time, and pauses after each one so you can check it. Asks for the sudo password (-K)
 # on each run.
@@ -49,4 +49,4 @@ pause "Sign in: run 'docker logs tailscale' on TrueNAS, open the login URL, and 
 echo "9/9 Wire the apps (qBittorrent client, Prowlarr applications, Maintainerr to Plex)"
 pause "Before the wiring: set the qBittorrent password (scripts/set-qbittorrent-password.py). In ChaptarrNG, complete the setup with the token in /mnt/apps/homelab/media/arr/chaptarrng/setup-token, then add the root folders /data/audiobooks and /data/ebooks in its settings. The wiring skips root folders that already exist."
 "${ANS[@]}" -e wire_apps=true "${VPN_ARGS[@]}"
-echo "Done. Check the apps. Homarr is deployed separately (scripts/fresh-host/21_deploy_homarr.sh)."
+echo "Done. Check the apps. Homarr is deployed separately (scripts/fresh-host/18_deploy_homarr.sh)."

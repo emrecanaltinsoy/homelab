@@ -35,7 +35,7 @@ Each run prepares the stacks. These options add one step per run:
 | `-e wire_apps=true` | Wire the apps through their APIs |
 | `-e vpn_enabled=true` | Run the arr stack with Gluetun |
 
-The full fresh-install sequence is in [TrueNAS](truenas.md#fresh-install), and `scripts/fresh-host/20_truenas_stacks.sh` runs it step by step.
+The full fresh-install sequence is in [TrueNAS](truenas.md#fresh-install), and `scripts/fresh-host/17_truenas_stacks.sh` runs it step by step.
 
 A new container needs a one-time bootstrap (creates the admin user). Run `ansible/lxc-bootstrap.yml` with `--limit <new-host>` before `site.yml`: as root with `-e ansible_user=root` on a new container, or as the admin user with `-K` on an existing one. See [Proxmox](infra.md#fresh-host). It isn't part of `site.yml`.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 13 (Ansible): bootstrap the new network container (creates the admin user). Run once,
+# Step 12 (Ansible): bootstrap the new network container (creates the admin user). Run once,
 # right after Tofu creates it. Connects as root with the key Tofu set.
 source "$(dirname "$0")/lib.sh"
 cd "$REPO"

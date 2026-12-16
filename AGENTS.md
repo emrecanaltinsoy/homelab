@@ -66,6 +66,6 @@ Infrastructure as code for the owner's homelab on one Proxmox node (`pve`, <pve-
 - `ansible/truenas.yml`: arr seeding, preparation, first run (`-e first_run=true`), wiring (`-e wire_apps=true`).
 - `ansible/site.yml`: Pulse on pulse, NPM on network, Gitea on gitea. `ansible/homarr.yml`: Homarr (standalone).
 - `ansible/update.yml`: apt on all Linux hosts, Docker stacks on pulse, homarr, TrueNAS and network.
-- `scripts/fresh-host/`: numbered steps for a fresh Proxmox node, plus step 20 for the TrueNAS stacks.
+- `scripts/fresh-host/`: numbered steps for a fresh Proxmox node, plus step 17 for the TrueNAS stacks.
 - `docs/truenas.md`: the TrueNAS setup, stack notes and the fresh-install sequence.
 - `docs/` otherwise covers Proxmox, Tofu, backups, apps and the new-host steps.

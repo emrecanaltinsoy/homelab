@@ -80,7 +80,7 @@ $ANS -e wire_apps=true                # root folders, download clients, Maintain
 
 The qBittorrent password is set separately with `scripts/set-qbittorrent-password.py` before the wiring (see [Apps](apps.md#changing-the-qbittorrent-password)). Plex needs its sign-in done by hand.
 
-The same sequence is in `scripts/fresh-host/20_truenas_stacks.sh`. It pauses after each stack so you can check it before the next one. Set `VPN=true` to use Gluetun.
+The same sequence is in `scripts/fresh-host/17_truenas_stacks.sh`. It pauses after each stack so you can check it before the next one. Set `VPN=true` to use Gluetun.
 
 ## Tailscale
 
