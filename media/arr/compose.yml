@@ -247,22 +247,22 @@ services:
         ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.9
     restart: unless-stopped
 
-  # Bookshelf #
-  # Bookshelf is a revival of Readarr: books and audiobooks, managed like Sonarr and Radarr.
-  # The hardcover tag uses Hardcover for metadata (no login). Config in ./bookshelf (/config).
-  # Audiobookshelf (the player) is in its own stack, see media/audiobookshelf.
-  bookshelf:
-    image: ghcr.io/pennydreadful/bookshelf:hardcover
-    container_name: bookshelf
+  # ChaptarrNG #
+  # ChaptarrNG is a maintained fork of Chaptarr (Readarr-derived). It handles books and audiobooks
+  # in one instance, with separate root folders. Beta software: keep backups. Config in ./chaptarrng.
+  # Its Readarr-compatible API is used by the arr wiring (ansible/roles/arr_wiring).
+  chaptarrng:
+    image: ghcr.io/snapetech-org/chaptarrng:latest
+    container_name: chaptarrng
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
       - TZ=${TZ}
     volumes:
-      - ./bookshelf:/config
+      - ./chaptarrng:/config
       - ${DATA_DIR:-/data}:/data
     ports:
-      - 8787:8787
+      - 8789:8789
     networks:
       servarrnetwork:
         ipv4_address: ${ARR_SUBNET_PREFIX:-172.69.0}.13

@@ -62,7 +62,7 @@ export NODE=<node-name> WORKSPACE=<node-name> FRESH_HOST=true
 | 16 | `16_set_qbittorrent_password.sh` | Workstation | Set the qBittorrent password on TrueNAS (uses `ansible/inventory/truenas.yml`) |
 | 17 | `17_wire_arr_apps.sh` | Workstation (Ansible) | Wire the arr apps through their APIs on TrueNAS |
 | 18 | `18_bootstrap_containers.sh` | Workstation (Ansible) | Bootstrap the pulse and homarr containers (admin user) |
-| 20 | `20_truenas_stacks.sh` | Workstation (Ansible) | The TrueNAS stacks (arr with Bookshelf, Plex, Jellyfin, Audiobookshelf, Seerr, Maintainerr) and the wiring, one stack per step with a pause to check each. Needs `ansible/inventory/truenas.yml`. See [TrueNAS](truenas.md#fresh-install) |
+| 20 | `20_truenas_stacks.sh` | Workstation (Ansible) | The TrueNAS stacks (arr with ChaptarrNG, Plex, Jellyfin, Audiobookshelf, Seerr, Maintainerr) and the wiring, one stack per step with a pause to check each. Needs `ansible/inventory/truenas.yml`. See [TrueNAS](truenas.md#fresh-install) |
 
 Steps 4, 11, 12 to 14 need the generated inventory, `ansible/inventory/<node>.yml`. Create it with `python3 scripts/gen-inventory.py <node>` after step 8 (the first `tofu apply`). The addresses come from `infra/envs/<node>.tfvars`, and they must match the router reservations for the MACs in the `guests` output. The new guests must be running for steps 11 to 14.
 

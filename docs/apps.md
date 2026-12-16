@@ -28,9 +28,9 @@ ansible-playbook -i ansible/inventory/truenas.yml ansible/truenas.yml -K -e wire
 
 It adds:
 
-- **Root folders:** `/data/shows` (Sonarr), `/data/movies` (Radarr), `/data/music` (Lidarr), `/data/audiobooks` (Bookshelf).
-- **Download clients:** qBittorrent in Sonarr, Radarr, Lidarr, Bookshelf, and Prowlarr. NZBGet has been removed (qBittorrent is the only download client).
-- **Prowlarr links:** Sonarr, Radarr, Lidarr, and Bookshelf as applications, with full sync.
+- **Root folders:** `/data/shows` (Sonarr), `/data/movies` (Radarr), `/data/music` (Lidarr), `/data/audiobooks` (ChaptarrNG).
+- **Download clients:** qBittorrent in Sonarr, Radarr, Lidarr, ChaptarrNG, and Prowlarr. NZBGet has been removed (qBittorrent is the only download client).
+- **Prowlarr links:** Sonarr, Radarr, Lidarr, and ChaptarrNG as applications, with full sync.
 - **Maintainerr:** Plex as the media server, and Sonarr and Radarr as its arr connections (see [Maintainerr](#maintainerr)).
 
 Each step checks first and only adds what's missing. API keys are read from each app's `config.xml` on the host, so the wiring works on live and rebuilt installs.
@@ -52,22 +52,26 @@ Rules and collections stay in the Maintainerr UI. Start a new rule with the acti
 
 The image is `latest`. Check the Maintainerr release notes after a pull, as with the other stacks.
 
-## Bookshelf (arr stack)
+## ChaptarrNG (arr stack)
 
-Books and audiobooks, managed like Sonarr and Radarr. Bookshelf is a revival of Readarr, which was retired in June 2025. It runs in the arr stack (`media/arr/compose.yml`, port 8787, `.13` on `servarrnetwork`) with the `hardcover` tag, which uses Hardcover for metadata and needs no login.
+Books and audiobooks in one instance, managed like Sonarr and Radarr. ChaptarrNG is a maintained fork of Chaptarr, which is a Readarr-derived manager. It runs in the arr stack (`media/arr/compose.yml`, web UI on port 8789, `.13` on `servarrnetwork`). It's beta software and says breaking changes are possible, so keep the backups (see [Backup and recovery](backup-recovery.md)).
 
-- **Config:** `/mnt/apps/homelab/media/arr/bookshelf/config.xml`. The wiring reads the API key from it. The file appears on the first start, so start the arr stack before `wire_apps`.
-- **Library:** `/data/audiobooks` on the media dataset (`/mnt/media/data/audiobooks`). Audiobookshelf reads from the same folder.
-- **Wiring:** the root folder, the qBittorrent client (category `bookshelf`), and the Prowlarr application (`Bookshelf`, Readarr type) are set by `-e wire_apps=true`. Bookshelf is a Readarr fork, so the Readarr API is used. This path hasn't been run against Bookshelf yet, so check the three items after the first wiring run.
-- **Tag:** `hardcover`. The `softcover` tag uses Goodreads instead, which is backward-compatible with a Readarr database. We start fresh, so Hardcover is the better metadata.
+- **Container name:** `chaptarrng`. Prowlarr reaches it at `http://chaptarrng:8789`.
+- **Config:** `/mnt/apps/homelab/media/arr/chaptarrng`. The wiring reads the API key from `config.xml` there. Check that the file exists after the first start, before running `wire_apps`.
+- **Libraries:** audiobooks go to `/data/audiobooks` (`/mnt/media/data/audiobooks`) and ebooks to `/data/ebooks` (`/mnt/media/data/ebooks`), both on the media dataset. `truenas.yml` creates both folders. Add each one as a root folder in the ChaptarrNG UI (the wiring only adds the audiobook one). Audiobookshelf reads from the audiobook folder.
+- **Wiring:** the qBittorrent client (category `chaptarrng`) and the Prowlarr application (`chaptarrng`, Readarr type) are set by `-e wire_apps=true`. The root-folder step for ChaptarrNG fails in the automation, so add both root folders (`/data/audiobooks`, `/data/ebooks`) by hand in its settings. Downloads work with this setup.
+- **Metadata:** search runs through ChaptarrNG's own providers, not the old Goodreads source. Searches for books work.
+- **First launch:** ChaptarrNG asks for a setup token, which is in `/mnt/apps/homelab/media/arr/chaptarrng/setup-token` on TrueNAS (`/config/setup-token` in the container). Paste it into the setup page once.
+- **Old Bookshelf:** the `bookshelf` container and its `media/arr/bookshelf` folder are no longer in the stack. Remove them by hand on TrueNAS (`sudo docker rm -f bookshelf`, then delete the folder).
 
 ## Audiobookshelf
 
 The audiobook player and library server (`ghcr.io/advplyr/audiobookshelf`). It's its own stack, `/mnt/apps/homelab/audiobookshelf`, started with `-e truenas_start=audiobookshelf`. The web UI is on port 13378.
 
-- **Library:** add an Audiobooks library that points at `/audiobooks` in the container (`/mnt/media/data/audiobooks` on TrueNAS, where Bookshelf puts the files). Do this in the setup wizard or under Settings → Libraries.
+- **Library:** add an Audiobooks library that points at `/audiobooks` in the container (`/mnt/media/data/audiobooks` on TrueNAS, where ChaptarrNG puts the files). Do this in the setup wizard or under Settings → Libraries.
 - **Accounts:** Audiobookshelf has its own logins, created in the setup wizard. They are not in sops.
 - **Config:** `/mnt/apps/homelab/audiobookshelf/config` and `metadata`. These aren't in the Proxmox backups. TrueNAS snapshots cover them once they're set up (see [TrueNAS](truenas.md#backups)).
+- **Phone access:** the Android app connects to `http://<truenas-ip>:13378` at home. Away from home, use the TrueNAS Tailscale address (`http://100.x.x.x:13378`). A LAN address doesn't work on mobile data, and playback fails even though the library loads.
 
 ## Changing the qBittorrent password
 

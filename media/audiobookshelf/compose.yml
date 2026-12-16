@@ -1,5 +1,5 @@
 # Audiobookshelf: the audiobook and podcast player and library server. It reads the audiobooks
-# that Bookshelf (arr stack) downloads into /data/audiobooks. Stack folder on TrueNAS:
+# that ChaptarrNG (arr stack) downloads into /data/audiobooks. Stack folder on TrueNAS:
 # /mnt/apps/homelab/audiobookshelf (config and metadata live there).
 services:
   audiobookshelf:

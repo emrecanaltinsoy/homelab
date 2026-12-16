@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 20 (Ansible, TrueNAS): the arr (with Bookshelf), Plex, Jellyfin, Audiobookshelf, Seerr and Maintainerr stacks on a fresh
+# Step 20 (Ansible, TrueNAS): the arr (with ChaptarrNG), Plex, Jellyfin, Audiobookshelf, Seerr and Maintainerr stacks on a fresh
 # TrueNAS. Runs the sequence in docs/truenas.md (Fresh install), one stack at a time, and pauses
 # after each one so you can check it. Asks for the sudo password (-K) on each run.
 #
@@ -17,9 +17,9 @@ VPN_ARGS=()
 echo "1/8 Prepare the stacks and seed missing arr configs"
 "${ANS[@]}"
 
-echo "2/9 Start the arr stack (includes Bookshelf)"
+echo "2/9 Start the arr stack (includes ChaptarrNG)"
 "${ANS[@]}" -e truenas_start=arr "${VPN_ARGS[@]}"
-pause "Check qBittorrent, Sonarr, Radarr and Bookshelf (port 8787) on TrueNAS. Bookshelf must be up before the wiring."
+pause "Check qBittorrent, Sonarr, Radarr and ChaptarrNG (port 8789) on TrueNAS. ChaptarrNG must be up before the wiring."
 
 echo "3/9 Start Plex"
 "${ANS[@]}" -e truenas_start=plex

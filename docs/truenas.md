@@ -57,7 +57,7 @@ The compose files use `${DATA_DIR:-/data}:/data`. TrueNAS sets `DATA_DIR=/mnt/me
 - **Plex and Jellyfin:** use the iGPU. `/dev/dri` is mapped in their compose files, with `group_add` for the `video` (44) and `render` (107) groups. Check the group IDs with `ls -ln /dev/dri` on TrueNAS, since they can differ on other hardware.
 - **Maintainerr:** runs its deletion rules on a schedule, so start it after Plex.
 - **Jellyfin public URL:** `JELLYFIN_PublishedServerUrl` in `media/jellyfin/.env.sops` is set to `https://jellyfin.emrecanaltinsoy.com`. The Jellyfin UI's Published Server URI field is the one that applies (Dashboard → Networking). Local clients keep using the IP.
-- **Bookshelf:** uses the `hardcover` tag. Its config is `/mnt/apps/homelab/media/arr/bookshelf/config.xml`. It starts with the arr stack and must be up before the wiring. See [Apps](apps.md#bookshelf-arr-stack).
+- **ChaptarrNG:** beta, with the image `ghcr.io/snapetech-org/chaptarrng:latest`. Its config is `/mnt/apps/homelab/media/arr/chaptarrng`. It starts with the arr stack and must be up before the wiring. See [Apps](apps.md#chaptarrng-arr-stack).
 - **Audiobookshelf:** its own stack in `/mnt/apps/homelab/audiobookshelf`, port 13378. The library folder is `/mnt/media/data/audiobooks`. See [Apps](apps.md#audiobookshelf).
 - **NPM:** its proxy hosts point at TrueNAS for the media apps.
 

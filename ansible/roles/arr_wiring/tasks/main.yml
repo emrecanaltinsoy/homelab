@@ -23,7 +23,7 @@
 - name: Read API keys from each app's config.xml
   ansible.builtin.slurp:
     src: "{{ arr_root }}/{{ item }}/config.xml"
-  loop: [sonarr, radarr, lidarr, prowlarr, bookshelf]
+  loop: [sonarr, radarr, lidarr, prowlarr, chaptarrng]
   register: arr_configs
   no_log: true
 
@@ -37,14 +37,14 @@
     label: "{{ item.item }}"
   no_log: true
 
-- name: Wait for the Sonarr, Radarr, Lidarr, Prowlarr, and Bookshelf APIs
+- name: Wait for the Sonarr, Radarr, Lidarr, Prowlarr, and ChaptarrNG APIs
   ansible.builtin.include_tasks: wait_api.yml
   loop:
     - { name: sonarr, port: 8989, ver: v3 }
     - { name: radarr, port: 7878, ver: v3 }
     - { name: lidarr, port: 8686, ver: v1 }
     - { name: prowlarr, port: 9696, ver: v1 }
-    - { name: bookshelf, port: 8787, ver: v1 }
+    - { name: chaptarrng, port: 8789, ver: v1 }
   loop_control:
     loop_var: wait_app
     label: "{{ wait_app.name }}"
@@ -52,13 +52,13 @@
 - name: Bazarr connections to Sonarr and Radarr
   ansible.builtin.include_tasks: bazarr.yml
 
-- name: Root folders and download clients for Sonarr, Radarr, Lidarr, and Bookshelf
+- name: Root folders and download clients for Sonarr, Radarr, Lidarr, and ChaptarrNG
   ansible.builtin.include_tasks: app_media.yml
   loop:
     - { name: sonarr, port: 8989, ver: v3, root: /data/shows, category_field: tvCategory, category: tv-sonarr }
     - { name: radarr, port: 7878, ver: v3, root: /data/movies, category_field: movieCategory, category: radarr }
     - { name: lidarr, port: 8686, ver: v1, root: /data/music, category_field: musicCategory, category: lidarr }
-    - { name: bookshelf, port: 8787, ver: v1, root: /data/audiobooks, category_field: bookCategory, category: bookshelf }
+    - { name: chaptarrng, port: 8789, ver: v1, root: /data/audiobooks, category_field: bookCategory, category: chaptarrng }
   loop_control:
     loop_var: app
     label: "{{ app.name }}"
@@ -66,13 +66,13 @@
 - name: Prowlarr download client (qBittorrent)
   ansible.builtin.include_tasks: prowlarr_clients.yml
 
-- name: Prowlarr applications (Sonarr, Radarr, Lidarr, Bookshelf)
+- name: Prowlarr applications (Sonarr, Radarr, Lidarr, ChaptarrNG)
   ansible.builtin.include_tasks: prowlarr_apps.yml
   loop:
     - { name: Sonarr, implementation: Sonarr, port: 8989 }
     - { name: Radarr, implementation: Radarr, port: 7878 }
     - { name: Lidarr, implementation: Lidarr, port: 8686 }
-    - { name: Bookshelf, implementation: Readarr, port: 8787 }
+    - { name: chaptarrng, implementation: Readarr, port: 8789 }
   loop_control:
     loop_var: target
     label: "{{ target.name }}"
